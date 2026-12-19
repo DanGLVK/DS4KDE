@@ -580,7 +580,11 @@ QByteArray Ds4Manager::buildOutputReport(quint8 bus, int red, int green, int blu
     if (bus == 5) { // Bluetooth
         QByteArray report(78, '\0');
         report[0] = static_cast<char>(0x11); // DS4_OUTPUT_REPORT_BT
-        report[1] = static_cast<char>(0x80 | 0x40); // HWCTL_HID | HWCTL_CRC32
+        // HWCTL_HID | HWCTL_CRC32 | poll interval 4ms (matches hid-playstation's
+        // DS4_BT_DEFAULT_POLL_INTERVAL_MS). Sending 0 here makes some clones
+        // fall back to the 10-byte minimal 0x01 report, which carries no
+        // battery data and leaves the kernel's battery status frozen.
+        report[1] = static_cast<char>(0x80 | 0x40 | 0x04);
         report[2] = static_cast<char>(0x00); // audio_control
         report[3] = static_cast<char>(0x03); // valid_flag0: MOTOR | LED
         report[4] = static_cast<char>(0x00);
