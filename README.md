@@ -31,7 +31,8 @@ A Plasma 6 applet to monitor and control Sony DualShock 4 controllers
   and fully charged events are sent through `KNotification`, so they appear in
   Plasma's notification popup and history. Charging and fully-charged events
   also play bundled custom chimes (`sounds/charging.wav`, `sounds/charged.wav`,
-  embedded in the plugin via `resources.qrc`). No low-battery notification is
+  embedded in the plugin via `resources.qrc`). Event definitions live in
+  `ds4control.notifyrc` (installed to `~/.local/share/knotifications6/`). No low-battery notification is
   emitted (Plasma's own power management handles that). Test them with
   `ds4ctl preview charging` / `ds4ctl preview full`. The applet tooltip also
   shows a live summary.

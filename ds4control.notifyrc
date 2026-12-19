@@ -1,0 +1,30 @@
+[Global]
+Name=DS4 Controller
+Name[pt_BR]=Controle DS4
+Comment=Battery, connection and lightbar notifications for DualShock 4 controllers
+Comment[pt_BR]=Notificações de bateria, conexão e barra de luz para controles DualShock 4
+IconName=input-gaming
+
+[Event/ds4-connected]
+Name=Controller connected
+Name[pt_BR]=Controle conectado
+Comment=A DualShock 4 controller was connected
+Action=Popup
+
+[Event/ds4-disconnected]
+Name=Controller disconnected
+Name[pt_BR]=Controle desconectado
+Comment=A DualShock 4 controller was disconnected
+Action=Popup
+
+[Event/ds4-charging]
+Name=Controller charging
+Name[pt_BR]=Controle carregando
+Comment=A DualShock 4 controller was plugged in and started charging
+Action=Popup
+
+[Event/ds4-full]
+Name=Controller fully charged
+Name[pt_BR]=Controle totalmente carregado
+Comment=A DualShock 4 controller finished charging
+Action=Popup

@@ -4,4 +4,5 @@ set -euo pipefail
 kpackagetool6 --type Plasma/Applet --remove org.dan2.ds4control 2>/dev/null || true
 pkexec rm -rf /usr/lib64/qt6/qml/org/dan2/ds4control
 rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/ds4controlrc"
+rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/knotifications6/ds4control.notifyrc"
 echo "Uninstalled."

@@ -1,5 +1,6 @@
 #include "ds4manager.h"
 
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -100,9 +101,19 @@ Ds4Manager::Ds4Manager(QObject *parent)
     m_chargingSound = new QSoundEffect(this);
     m_chargingSound->setSource(QUrl(QStringLiteral("qrc:/org/dan2/ds4control/sounds/charging.wav")));
     m_chargingSound->setVolume(0.85);
+    connect(m_chargingSound, &QSoundEffect::statusChanged, this, [this]() {
+        if (m_chargingSound->status() == QSoundEffect::Error) {
+            qWarning() << "ds4control: failed to load charging sound" << m_chargingSound->source();
+        }
+    });
     m_fullyChargedSound = new QSoundEffect(this);
     m_fullyChargedSound->setSource(QUrl(QStringLiteral("qrc:/org/dan2/ds4control/sounds/charged.wav")));
     m_fullyChargedSound->setVolume(0.85);
+    connect(m_fullyChargedSound, &QSoundEffect::statusChanged, this, [this]() {
+        if (m_fullyChargedSound->status() == QSoundEffect::Error) {
+            qWarning() << "ds4control: failed to load charged sound" << m_fullyChargedSound->source();
+        }
+    });
 
     m_watcher = new QFileSystemWatcher(this);
     for (const QString &dir : s_watchedDirs) {
@@ -879,6 +890,12 @@ void Ds4Manager::playSound(QSoundEffect *sound)
     if (!sound) {
         return;
     }
+    if (sound->status() == QSoundEffect::Error) {
+        qWarning() << "ds4control: sound unavailable" << sound->source();
+        return;
+    }
+    qWarning() << "ds4control: playing sound" << sound->source() << "status" << sound->status()
+               << "loaded" << sound->isLoaded() << "muted" << sound->isMuted() << "volume" << sound->volume();
     sound->stop();
     sound->play();
 }
