@@ -6,6 +6,7 @@
 
 class QFileSystemWatcher;
 class QSocketNotifier;
+class QSoundEffect;
 class QTimer;
 
 class Ds4Manager : public QAbstractListModel
@@ -50,6 +51,7 @@ public:
     Q_INVOKABLE void setLightbarBrightness(const QString &id, int brightness);
     Q_INVOKABLE void setLightbarEnabled(const QString &id, bool enabled);
     Q_INVOKABLE void setMinimalOff(const QString &id, bool enabled);
+    Q_INVOKABLE void previewNotification(const QString &kind);
     Q_INVOKABLE void refresh();
 
     // Builds a DS4 output report (USB 0x05 / Bluetooth 0x11 + CRC32) for the given bus.
@@ -87,7 +89,6 @@ private:
         int rawFd = -1;
         QSocketNotifier *rawNotifier = nullptr;
         bool rawBatteryValid = false;
-        bool lowBatteryNotified = false;
         bool fullNotified = false;
         QString lastError;
     };
@@ -108,7 +109,10 @@ private:
     void parseRawReport(int row, const unsigned char *data, int len);
     void applyBatteryState(int row, int pct, const QString &status, bool charging, bool known);
     void notify(const QString &eventId, const QString &title, const QString &text);
+    void playSound(QSoundEffect *sound);
     bool m_initialScanDone = false;
+    QSoundEffect *m_chargingSound = nullptr;
+    QSoundEffect *m_fullyChargedSound = nullptr;
 
     QVector<Device> m_devices;
     QFileSystemWatcher *m_watcher = nullptr;

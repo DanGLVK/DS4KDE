@@ -91,11 +91,5 @@ msgstr "Controle totalmente carregado"
 msgid "%1 battery is full"
 msgstr "A bateria de %1 está cheia"
 
-msgid "Controller battery low"
-msgstr "Bateria do controle baixa"
-
-msgid "%1 battery is at %2%"
-msgstr "A bateria de %1 está em %2%"
-
 msgid "Clone: stay dim instead of off"
 msgstr "Clone: manter luz mínima em vez de desligar"

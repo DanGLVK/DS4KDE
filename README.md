@@ -27,10 +27,14 @@ A Plasma 6 applet to monitor and control Sony DualShock 4 controllers
   in the system tray: right-click the tray → *Configure System Tray…* →
   *Entries* → set **DS4 Controller** to *Shown* / *Always shown*. The compact
   icon draws a battery bar under the gamepad icon and pulses while charging.
-- **Translations** — English source strings plus Brazilian Portuguese\n  (`po/pt_BR.po`, compiled by `scripts/translate.sh` into\n  `package/contents/locale/pt_BR/LC_MESSAGES/plasma_applet_org.dan2.ds4control.mo`).\n- **KDE notifications** — connection/disconnection, charging started, fully
-  charged and low-battery (<= 20%, once per discharge cycle) events are sent
-  through `KNotification`, so they appear in Plasma's notification popup and
-  history. The applet tooltip also shows a live summary.
+- **Translations** — English source strings plus Brazilian Portuguese\n  (`po/pt_BR.po`, compiled by `scripts/translate.sh` into\n  `package/contents/locale/pt_BR/LC_MESSAGES/plasma_applet_org.dan2.ds4control.mo`).\n- **KDE notifications & sounds** — connection/disconnection, charging started
+  and fully charged events are sent through `KNotification`, so they appear in
+  Plasma's notification popup and history. Charging and fully-charged events
+  also play bundled custom chimes (`sounds/charging.wav`, `sounds/charged.wav`,
+  embedded in the plugin via `resources.qrc`). No low-battery notification is
+  emitted (Plasma's own power management handles that). Test them with
+  `ds4ctl preview charging` / `ds4ctl preview full`. The applet tooltip also
+  shows a live summary.
 
 ## Clone lightbar workaround
 

@@ -41,6 +41,11 @@ int main(int argc, char **argv)
     };
 
     QTimer::singleShot(500, &app, [&]() {
+        if (args.size() >= 3 && args[1] == QLatin1String("preview")) {
+            mgr.previewNotification(args[2]);
+            QTimer::singleShot(1800, &app, [&]() { app.quit(); });
+            return;
+        }
         if (args.size() >= 4 && args[1] == QLatin1String("color")) {
             const QColor c(args[3]);
             if (!c.isValid()) {
