@@ -8,11 +8,13 @@
     ],
     "Category": "System Information",
     "Description": "Battery, connection and lightbar control for DualShock 4 controllers",
+    "Description[pt_BR]": "Bateria, conexão e controle da barra de luz para controles DualShock 4",
     "EnabledByDefault": true,
     "Icon": "input-gaming",
     "Id": "org.dan2.ds4control",
     "License": "GPL-2.0-or-later",
     "Name": "DS4 Controller",
+    "Name[pt_BR]": "Controle DS4",
     "Version": "0.1.0"
   },
   "X-Plasma-API-Minimum-Version": "6.0",

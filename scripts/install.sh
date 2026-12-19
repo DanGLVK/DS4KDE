@@ -5,6 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD="$ROOT/build"
 
 "$ROOT/scripts/build.sh"
+"$ROOT/scripts/translate.sh"
 
 QMLDIR="/usr/lib64/qt6/qml/org/dan2/ds4control"
 

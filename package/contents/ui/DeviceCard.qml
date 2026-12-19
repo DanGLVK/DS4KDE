@@ -169,7 +169,10 @@ Rectangle {
                     }
 
                     Text {
-                        text: card.charging ? i18n("Charging") : card.batteryStatus
+                        text: card.charging ? i18n("Charging")
+                            : card.batteryStatus === "Full" ? i18n("Full")
+                            : card.batteryStatus === "Discharging" ? i18n("Discharging")
+                            : i18n("Unknown")
                         color: card.charging ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
                         font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.82
                     }

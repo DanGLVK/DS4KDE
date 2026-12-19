@@ -9,6 +9,7 @@
 
 #include <KConfig>
 #include <KConfigGroup>
+#include <KLocalizedString>
 #include <KNotification>
 #include <KSharedConfig>
 
@@ -18,6 +19,22 @@
 #include <unistd.h>
 
 namespace {
+
+const char s_domain[] = "plasma_applet_org.dan2.ds4control";
+
+QString batteryStatusLabel(const QString &status)
+{
+    if (status == QLatin1String("Full")) {
+        return i18nd(s_domain, "Full");
+    }
+    if (status == QLatin1String("Discharging")) {
+        return i18nd(s_domain, "Discharging");
+    }
+    if (status == QLatin1String("Charging")) {
+        return i18nd(s_domain, "Charging");
+    }
+    return i18nd(s_domain, "Unknown");
+}
 
 const QStringList s_watchedDirs = {
     QStringLiteral("/sys/class/hidraw"),
@@ -369,8 +386,8 @@ void Ds4Manager::rescan()
             emit countChanged();
             if (m_initialScanDone) {
                 notify(QStringLiteral("ds4-disconnected"),
-                       QStringLiteral("Controller disconnected"),
-                       QStringLiteral("%1 disconnected").arg(removedName));
+                       i18nd(s_domain, "Controller disconnected"),
+                       i18nd(s_domain, "%1 disconnected", removedName));
             }
         }
     }
@@ -432,8 +449,9 @@ void Ds4Manager::rescan()
         if (m_initialScanDone) {
             const Device &added = m_devices.at(row);
             notify(QStringLiteral("ds4-connected"),
-                   QStringLiteral("Controller connected"),
-                   QStringLiteral("%1 connected via %2").arg(added.name, added.bus == 5 ? QStringLiteral("Bluetooth") : QStringLiteral("USB")));
+                   i18nd(s_domain, "Controller connected"),
+                   i18nd(s_domain, "%1 connected via %2", added.name,
+                         added.bus == 5 ? QStringLiteral("Bluetooth") : QStringLiteral("USB")));
         }
     }
 }
@@ -750,7 +768,7 @@ void Ds4Manager::parseRawReport(int row, const unsigned char *data, int len)
 QString Ds4Manager::summaryText() const
 {
     if (m_devices.isEmpty()) {
-        return QStringLiteral("No controller connected");
+        return i18nd(s_domain, "No controller connected");
     }
     const Device &d = m_devices.first();
     QStringList parts;
@@ -758,12 +776,12 @@ QString Ds4Manager::summaryText() const
     if (d.batteryKnown) {
         parts << QStringLiteral("%1%").arg(d.batteryPercent);
         if (d.charging) {
-            parts << QStringLiteral("Charging");
+            parts << i18nd(s_domain, "Charging");
         } else if (!d.batteryStatus.isEmpty() && d.batteryStatus != QLatin1String("Unknown")) {
-            parts << d.batteryStatus;
+            parts << batteryStatusLabel(d.batteryStatus);
         }
     } else {
-        parts << QStringLiteral("Battery unknown");
+        parts << i18nd(s_domain, "Battery unknown");
     }
     QString text = parts.join(QStringLiteral(" · "));
     if (m_devices.size() > 1) {
@@ -799,23 +817,23 @@ void Ds4Manager::applyBatteryState(int row, int pct, const QString &status, bool
     if (charging && !wasCharging) {
         d.fullNotified = false;
         notify(QStringLiteral("ds4-charging"),
-               QStringLiteral("Controller charging"),
-               QStringLiteral("%1 is now charging (%2%)").arg(d.name).arg(pct));
+               i18nd(s_domain, "Controller charging"),
+               i18nd(s_domain, "%1 is now charging (%2%)", d.name, pct));
     }
     if (!charging && status == QLatin1String("Full") && oldStatus != QLatin1String("Full") && !d.fullNotified) {
         d.fullNotified = true;
         d.lowBatteryNotified = false;
         notify(QStringLiteral("ds4-full"),
-               QStringLiteral("Controller fully charged"),
-               QStringLiteral("%1 battery is full").arg(d.name));
+               i18nd(s_domain, "Controller fully charged"),
+               i18nd(s_domain, "%1 battery is full", d.name));
     }
     if (charging || pct > 20) {
         d.lowBatteryNotified = false;
     } else if (!d.lowBatteryNotified) {
         d.lowBatteryNotified = true;
         notify(QStringLiteral("ds4-low-battery"),
-               QStringLiteral("Controller battery low"),
-               QStringLiteral("%1 battery is at %2%").arg(d.name).arg(pct));
+               i18nd(s_domain, "Controller battery low"),
+               i18nd(s_domain, "%1 battery is at %2%", d.name, pct));
     }
     if (!charging && status != QLatin1String("Full")) {
         d.fullNotified = false;

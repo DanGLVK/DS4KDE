@@ -1,0 +1,98 @@
+# Portuguese (Brazil) translation for org.dan2.ds4control
+# Copyright (C) 2026 dan2
+# This file is distributed under the same license as the ds4-plasmoid package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: plasma_applet_org.dan2.ds4control\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-19 15:45-0300\n"
+"PO-Revision-Date: 2026-12-19 15:45-0300\n"
+"Last-Translator: dan2 <dan2@localhost>\n"
+"Language-Team: Portuguese (Brazil)\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "DS4 Controller"
+msgstr "Controle DS4"
+
+msgid "Lightbar color"
+msgstr "Cor da barra de luz"
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "USB"
+msgstr "USB"
+
+msgid "Unknown"
+msgstr "Desconhecido"
+
+msgid "Charging"
+msgstr "Carregando"
+
+msgid "Full"
+msgstr "Cheia"
+
+msgid "Discharging"
+msgstr "Descarregando"
+
+msgid "Battery level unavailable"
+msgstr "Nível de bateria indisponível"
+
+msgid "Lightbar"
+msgstr "Barra de luz"
+
+msgid "Brightness %1%"
+msgstr "Brilho %1%"
+
+msgid "Off"
+msgstr "Desligada"
+
+msgid "Custom"
+msgstr "Personalizar"
+
+msgid "No DualShock 4 connected"
+msgstr "Nenhum DualShock 4 conectado"
+
+msgid "Connect a DualShock 4 over Bluetooth or USB."
+msgstr "Conecte um DualShock 4 via Bluetooth ou USB."
+
+msgid "No controller connected"
+msgstr "Nenhum controle conectado"
+
+msgid "Battery unknown"
+msgstr "Bateria desconhecida"
+
+msgid "Controller disconnected"
+msgstr "Controle desconectado"
+
+msgid "%1 disconnected"
+msgstr "%1 desconectado"
+
+msgid "Controller connected"
+msgstr "Controle conectado"
+
+msgid "%1 connected via %2"
+msgstr "%1 conectado via %2"
+
+msgid "Controller charging"
+msgstr "Controle carregando"
+
+msgid "%1 is now charging (%2%)"
+msgstr "%1 está carregando agora (%2%)"
+
+msgid "Controller fully charged"
+msgstr "Controle totalmente carregado"
+
+msgid "%1 battery is full"
+msgstr "A bateria de %1 está cheia"
+
+msgid "Controller battery low"
+msgstr "Bateria do controle baixa"
+
+msgid "%1 battery is at %2%"
+msgstr "A bateria de %1 está em %2%"

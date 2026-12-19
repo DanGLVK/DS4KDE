@@ -20,7 +20,7 @@ Item {
 
     Kirigami.Icon {
         anchors.fill: parent
-        anchors.margins: Math.round(Math.min(width, height) * 0.12)
+        anchors.margins: Math.round(compact.width * 0.12)
         source: "input-gaming"
         opacity: Ds4Manager.count > 0 ? 1.0 : 0.55
     }
