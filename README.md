@@ -22,6 +22,11 @@ A Plasma 6 applet to monitor and control Sony DualShock 4 controllers
 - **Persistence** — per-controller lightbar color, brightness and enabled
   state are stored in `~/.config/ds4controlrc` and re-applied when the
   controller reconnects.
+- **System tray / notification area** — registers as a `X-Plasma-NotificationArea`
+  applet (`X-Plasma-NotificationAreaCategory: Hardware`), so it can be shown
+  in the system tray: right-click the tray → *Configure System Tray…* →
+  *Entries* → set **DS4 Controller** to *Shown* / *Always shown*. The compact
+  icon draws a battery bar under the gamepad icon and pulses while charging.
 - **KDE notifications** — connection/disconnection, charging started, fully
   charged and low-battery (<= 20%, once per discharge cycle) events are sent
   through `KNotification`, so they appear in Plasma's notification popup and
