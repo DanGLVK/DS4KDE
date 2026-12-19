@@ -12,11 +12,12 @@ Item {
     required property var plasmoidItem
 
     Layout.minimumWidth: Kirigami.Units.gridUnit * 2
-    Layout.preferredWidth: Kirigami.Units.gridUnit * 3
+    Layout.preferredWidth: compactRow.implicitWidth + Kirigami.Units.smallSpacing * 2
     Layout.minimumHeight: Kirigami.Units.gridUnit * 2
     Layout.preferredHeight: Kirigami.Units.gridUnit * 2
 
     RowLayout {
+        id: compactRow
         anchors.centerIn: parent
         spacing: Kirigami.Units.smallSpacing
 
@@ -49,7 +50,7 @@ Item {
                         id: shell
                         anchors.fill: parent
                         anchors.rightMargin: 2
-                        radius: 2
+                        radius: 3
                         color: "transparent"
                         border.width: 1
                         border.color: Kirigami.Theme.textColor
@@ -59,13 +60,14 @@ Item {
                             anchors.top: parent.top
                             anchors.bottom: parent.bottom
                             anchors.margins: 2
-                            radius: 1
+                            radius: 2
                             width: Math.max(0, (shell.width - 4)
                                    * Math.max(0, Math.min(100, dev.batteryKnown ? dev.batteryPercent : 0)) / 100)
                             color: !dev.batteryKnown ? Kirigami.Theme.disabledTextColor
                                  : dev.batteryPercent > 50 ? Kirigami.Theme.positiveTextColor
                                  : dev.batteryPercent > 20 ? Kirigami.Theme.neutralTextColor
                                  : Kirigami.Theme.negativeTextColor
+                            Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                         }
 
                         Rectangle {
@@ -73,6 +75,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 2
                             height: parent.height * 0.4
+                            radius: 1
                             color: Kirigami.Theme.textColor
                         }
                     }
@@ -81,14 +84,31 @@ Item {
                 Text {
                     text: dev.batteryKnown ? dev.batteryPercent + "%" : "—"
                     color: Kirigami.Theme.textColor
-                    font: Kirigami.Theme.defaultFont
+                    font.bold: true
+                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.95
                 }
 
-                Kirigami.Icon {
+                Canvas {
                     visible: dev.charging
-                    source: "battery-charging"
-                    implicitWidth: Kirigami.Units.iconSizes.small
-                    implicitHeight: Kirigami.Units.iconSizes.small
+                    implicitWidth: 9
+                    implicitHeight: 12
+                    onVisibleChanged: requestPaint()
+                    onPaint: {
+                        const ctx = getContext("2d");
+                        ctx.clearRect(0, 0, width, height);
+                        const w = width;
+                        const h = height;
+                        ctx.fillStyle = Kirigami.Theme.positiveTextColor;
+                        ctx.beginPath();
+                        ctx.moveTo(w * 0.62, h * 0.04);
+                        ctx.lineTo(w * 0.18, h * 0.58);
+                        ctx.lineTo(w * 0.46, h * 0.58);
+                        ctx.lineTo(w * 0.36, h * 0.96);
+                        ctx.lineTo(w * 0.84, h * 0.42);
+                        ctx.lineTo(w * 0.54, h * 0.42);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
                 }
             }
         }
@@ -96,6 +116,7 @@ Item {
 
     MouseArea {
         anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
         onClicked: compact.plasmoidItem.expanded = !compact.plasmoidItem.expanded
     }
 }

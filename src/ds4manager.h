@@ -12,6 +12,7 @@ class Ds4Manager : public QAbstractListModel
 {
     Q_OBJECT
     Q_PROPERTY(int count READ count NOTIFY countChanged)
+    Q_PROPERTY(QString summaryText READ summaryText NOTIFY summaryChanged)
 
 public:
     enum Roles {
@@ -42,6 +43,7 @@ public:
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
     int count() const { return m_devices.size(); }
+    QString summaryText() const;
 
     Q_INVOKABLE void setLightbarColor(const QString &id, const QColor &color);
     Q_INVOKABLE void setLightbarBrightness(const QString &id, int brightness);
@@ -53,6 +55,7 @@ public:
 
 signals:
     void countChanged();
+    void summaryChanged();
 
 private:
     struct Device {
@@ -81,6 +84,8 @@ private:
         int rawFd = -1;
         QSocketNotifier *rawNotifier = nullptr;
         bool rawBatteryValid = false;
+        bool lowBatteryNotified = false;
+        bool fullNotified = false;
         QString lastError;
     };
 
@@ -98,6 +103,9 @@ private:
     void closeRaw(Device &d, bool deferred);
     void onRawReadable(const QString &id);
     void parseRawReport(int row, const unsigned char *data, int len);
+    void applyBatteryState(int row, int pct, const QString &status, bool charging, bool known);
+    void notify(const QString &eventId, const QString &title, const QString &text);
+    bool m_initialScanDone = false;
 
     QVector<Device> m_devices;
     QFileSystemWatcher *m_watcher = nullptr;

@@ -9,6 +9,7 @@
 
 #include <KConfig>
 #include <KConfigGroup>
+#include <KNotification>
 #include <KSharedConfig>
 
 #include <cerrno>
@@ -97,7 +98,11 @@ Ds4Manager::Ds4Manager(QObject *parent)
     connect(m_pollTimer, &QTimer::timeout, this, &Ds4Manager::refreshBattery);
     m_pollTimer->start();
 
+    connect(this, &QAbstractItemModel::dataChanged, this, &Ds4Manager::summaryChanged);
+    connect(this, &Ds4Manager::countChanged, this, &Ds4Manager::summaryChanged);
+
     rescan();
+    m_initialScanDone = true;
 }
 
 Ds4Manager::~Ds4Manager()
@@ -356,11 +361,17 @@ void Ds4Manager::rescan()
     // Drop devices that disappeared
     for (int i = m_devices.size() - 1; i >= 0; --i) {
         if (!scannedIds.contains(m_devices.at(i).id)) {
+            const QString removedName = m_devices.at(i).name;
             closeRaw(m_devices[i], false);
             beginRemoveRows(QModelIndex(), i, i);
             m_devices.removeAt(i);
             endRemoveRows();
             emit countChanged();
+            if (m_initialScanDone) {
+                notify(QStringLiteral("ds4-disconnected"),
+                       QStringLiteral("Controller disconnected"),
+                       QStringLiteral("%1 disconnected").arg(removedName));
+            }
         }
     }
 
@@ -418,6 +429,12 @@ void Ds4Manager::rescan()
         } else if (!m_devices[row].lastError.isEmpty()) {
             emit dataChanged(index(row), index(row), {LastErrorRole});
         }
+        if (m_initialScanDone) {
+            const Device &added = m_devices.at(row);
+            notify(QStringLiteral("ds4-connected"),
+                   QStringLiteral("Controller connected"),
+                   QStringLiteral("%1 connected via %2").arg(added.name, added.bus == 5 ? QStringLiteral("Bluetooth") : QStringLiteral("USB")));
+        }
     }
 }
 
@@ -433,15 +450,9 @@ void Ds4Manager::refreshBattery()
         const QString status = readText(d.powerSupplyPath + QStringLiteral("/status"));
         const bool charging = (status.compare(QLatin1String("Charging"), Qt::CaseInsensitive) == 0);
         const bool known = okCap && pct >= 0;
-        if (pct == d.batteryPercent && status == d.batteryStatus && charging == d.charging && known == d.batteryKnown) {
-            continue;
-        }
-        d.batteryPercent = okCap ? pct : -1;
-        d.batteryStatus = status.isEmpty() ? QStringLiteral("Unknown") : status;
-        d.charging = charging;
-        d.batteryKnown = known;
-        emit dataChanged(index(i), index(i),
-                         {BatteryPercentRole, BatteryStatusRole, ChargingRole, BatteryKnownRole});
+        applyBatteryState(i, okCap ? pct : -1,
+                          status.isEmpty() ? QStringLiteral("Unknown") : status,
+                          charging, known);
     }
 }
 
@@ -728,11 +739,91 @@ void Ds4Manager::parseRawReport(int row, const unsigned char *data, int len)
         return;
     }
     d.rawBatteryValid = true;
+    const bool hadError = !d.lastError.isEmpty();
+    d.lastError.clear();
+    applyBatteryState(row, pct, status, charging, true);
+    if (hadError) {
+        emit dataChanged(index(row), index(row), {LastErrorRole});
+    }
+}
+
+QString Ds4Manager::summaryText() const
+{
+    if (m_devices.isEmpty()) {
+        return QStringLiteral("No controller connected");
+    }
+    const Device &d = m_devices.first();
+    QStringList parts;
+    parts << d.name;
+    if (d.batteryKnown) {
+        parts << QStringLiteral("%1%").arg(d.batteryPercent);
+        if (d.charging) {
+            parts << QStringLiteral("Charging");
+        } else if (!d.batteryStatus.isEmpty() && d.batteryStatus != QLatin1String("Unknown")) {
+            parts << d.batteryStatus;
+        }
+    } else {
+        parts << QStringLiteral("Battery unknown");
+    }
+    QString text = parts.join(QStringLiteral(" · "));
+    if (m_devices.size() > 1) {
+        text += QStringLiteral(" (+%1)").arg(m_devices.size() - 1);
+    }
+    return text;
+}
+
+void Ds4Manager::applyBatteryState(int row, int pct, const QString &status, bool charging, bool known)
+{
+    if (row < 0 || row >= m_devices.size()) {
+        return;
+    }
+    Device &d = m_devices[row];
+    if (d.batteryPercent == pct && d.batteryStatus == status && d.charging == charging
+        && d.batteryKnown == known) {
+        return;
+    }
+    const bool wasKnown = d.batteryKnown;
+    const bool wasCharging = d.charging;
+    const QString oldStatus = d.batteryStatus;
     d.batteryPercent = pct;
     d.batteryStatus = status;
     d.charging = charging;
-    d.batteryKnown = true;
-    d.lastError.clear();
+    d.batteryKnown = known;
     emit dataChanged(index(row), index(row),
-                     {BatteryPercentRole, BatteryStatusRole, ChargingRole, BatteryKnownRole, LastErrorRole});
+                     {BatteryPercentRole, BatteryStatusRole, ChargingRole, BatteryKnownRole});
+
+    if (!m_initialScanDone || !wasKnown || !known) {
+        return;
+    }
+
+    if (charging && !wasCharging) {
+        d.fullNotified = false;
+        notify(QStringLiteral("ds4-charging"),
+               QStringLiteral("Controller charging"),
+               QStringLiteral("%1 is now charging (%2%)").arg(d.name).arg(pct));
+    }
+    if (!charging && status == QLatin1String("Full") && oldStatus != QLatin1String("Full") && !d.fullNotified) {
+        d.fullNotified = true;
+        d.lowBatteryNotified = false;
+        notify(QStringLiteral("ds4-full"),
+               QStringLiteral("Controller fully charged"),
+               QStringLiteral("%1 battery is full").arg(d.name));
+    }
+    if (charging || pct > 20) {
+        d.lowBatteryNotified = false;
+    } else if (!d.lowBatteryNotified) {
+        d.lowBatteryNotified = true;
+        notify(QStringLiteral("ds4-low-battery"),
+               QStringLiteral("Controller battery low"),
+               QStringLiteral("%1 battery is at %2%").arg(d.name).arg(pct));
+    }
+    if (!charging && status != QLatin1String("Full")) {
+        d.fullNotified = false;
+    }
+}
+
+void Ds4Manager::notify(const QString &eventId, const QString &title, const QString &text)
+{
+    KNotification::event(eventId, title, text, QStringLiteral("input-gaming"),
+                         KNotification::CloseOnTimeout, QStringLiteral("ds4control"));
 }

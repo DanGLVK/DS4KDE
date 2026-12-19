@@ -14,8 +14,8 @@ PlasmaExtras.Representation {
 
     collapseMarginsHint: true
 
-    Layout.minimumWidth: Kirigami.Units.gridUnit * 21
-    Layout.preferredWidth: Kirigami.Units.gridUnit * 23
+    Layout.minimumWidth: Kirigami.Units.gridUnit * 22
+    Layout.preferredWidth: Kirigami.Units.gridUnit * 24
     Layout.minimumHeight: Kirigami.Units.gridUnit * 8
     Layout.preferredHeight: Math.min(Kirigami.Units.gridUnit * 34,
                                      deviceList.contentHeight + Kirigami.Units.gridUnit * 4)

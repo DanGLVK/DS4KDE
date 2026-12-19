@@ -31,6 +31,14 @@ Rectangle {
         lightbarColor.g * effectiveFactor,
         lightbarColor.b * effectiveFactor,
         1.0)
+    readonly property color batteryColor: batteryPercent > 50 ? Kirigami.Theme.positiveTextColor
+                                            : batteryPercent > 20 ? Kirigami.Theme.neutralTextColor
+                                            : Kirigami.Theme.negativeTextColor
+    readonly property color overlay: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
+                                             Kirigami.Theme.textColor.b, 0.045)
+    readonly property color hairline: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
+                                              Kirigami.Theme.textColor.b, 0.12)
+    readonly property int brightnessPercent: Math.round(lightbarBrightness / 255 * 100)
 
     readonly property var presets: [
         { name: "White", color: "#ffffff" },
@@ -44,11 +52,10 @@ Rectangle {
         { name: "Pink", color: "#ff4fd8" }
     ]
 
-    color: Kirigami.Theme.backgroundColor
+    color: card.overlay
     radius: Kirigami.Units.smallSpacing
     border.width: 1
-    border.color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
-                          Kirigami.Theme.textColor.b, 0.18)
+    border.color: card.hairline
     implicitHeight: content.implicitHeight + Kirigami.Units.largeSpacing * 2
 
     QQD.ColorDialog {
@@ -66,65 +73,117 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: Kirigami.Units.smallSpacing * 1.5
 
-            Kirigami.Icon {
-                source: "input-gaming"
-                implicitWidth: Kirigami.Units.iconSizes.medium
-                implicitHeight: Kirigami.Units.iconSizes.medium
+            Rectangle {
+                implicitWidth: Kirigami.Units.gridUnit * 2.1
+                implicitHeight: implicitWidth
+                radius: width / 2
+                color: Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g,
+                               Kirigami.Theme.highlightColor.b, 0.16)
+
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    source: "input-gaming"
+                    implicitWidth: Kirigami.Units.gridUnit * 1.25
+                    implicitHeight: Kirigami.Units.gridUnit * 1.25
+                }
             }
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 0
+                spacing: 1
 
                 Text {
                     Layout.fillWidth: true
                     text: card.deviceName
                     color: Kirigami.Theme.textColor
                     font.bold: true
+                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.05
                     elide: Text.ElideRight
                 }
 
-                Text {
+                RowLayout {
                     Layout.fillWidth: true
-                    text: (card.transport === "bluetooth" ? i18n("Bluetooth")
-                         : card.transport === "usb" ? i18n("USB")
-                         : i18n("Unknown"))
-                          + (card.mac.length > 0 ? " · " + card.mac : "")
-                    color: Kirigami.Theme.disabledTextColor
-                    elide: Text.ElideRight
+                    spacing: Kirigami.Units.smallSpacing * 0.6
+
+                    Rectangle {
+                        implicitWidth: 7
+                        implicitHeight: 7
+                        radius: 3.5
+                        color: card.transport === "bluetooth" ? "#3daee9"
+                             : card.transport === "usb" ? Kirigami.Theme.positiveTextColor
+                             : Kirigami.Theme.disabledTextColor
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: (card.transport === "bluetooth" ? i18n("Bluetooth")
+                             : card.transport === "usb" ? i18n("USB")
+                             : i18n("Unknown"))
+                              + (card.mac.length > 0 ? " · " + card.mac : "")
+                        color: Kirigami.Theme.disabledTextColor
+                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.85
+                        elide: Text.ElideRight
+                    }
                 }
             }
 
             ColumnLayout {
-                spacing: 0
+                spacing: 1
 
                 Text {
                     Layout.alignment: Qt.AlignRight
                     text: card.batteryKnown ? card.batteryPercent + "%" : i18n("Unknown")
-                    color: Kirigami.Theme.textColor
+                    color: card.batteryKnown ? card.batteryColor : Kirigami.Theme.disabledTextColor
                     font.bold: true
-                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.25
+                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.45
                 }
 
-                Text {
+                RowLayout {
                     Layout.alignment: Qt.AlignRight
+                    spacing: 3
                     visible: card.batteryKnown
-                    text: card.charging ? i18n("Charging") : card.batteryStatus
-                    color: card.charging ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
-                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.85
+
+                    Canvas {
+                        visible: card.charging
+                        implicitWidth: 9
+                        implicitHeight: 12
+                        onVisibleChanged: requestPaint()
+                        onPaint: {
+                            const ctx = getContext("2d");
+                            ctx.clearRect(0, 0, width, height);
+                            const w = width;
+                            const h = height;
+                            ctx.fillStyle = Kirigami.Theme.positiveTextColor;
+                            ctx.beginPath();
+                            ctx.moveTo(w * 0.62, h * 0.04);
+                            ctx.lineTo(w * 0.18, h * 0.58);
+                            ctx.lineTo(w * 0.46, h * 0.58);
+                            ctx.lineTo(w * 0.36, h * 0.96);
+                            ctx.lineTo(w * 0.84, h * 0.42);
+                            ctx.lineTo(w * 0.54, h * 0.42);
+                            ctx.closePath();
+                            ctx.fill();
+                        }
+                    }
+
+                    Text {
+                        text: card.charging ? i18n("Charging") : card.batteryStatus
+                        color: card.charging ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
+                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.82
+                    }
                 }
             }
         }
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: Kirigami.Units.smallSpacing * 1.2
+            Layout.preferredHeight: 6
+            Layout.topMargin: Kirigami.Units.smallSpacing * 0.5
             visible: card.batteryKnown
             radius: height / 2
-            color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
-                           Kirigami.Theme.textColor.b, 0.15)
+            color: card.hairline
 
             Rectangle {
                 anchors.left: parent.left
@@ -132,119 +191,214 @@ Rectangle {
                 anchors.bottom: parent.bottom
                 width: parent.width * Math.max(0, Math.min(100, card.batteryPercent)) / 100
                 radius: parent.radius
-                color: card.batteryPercent > 50 ? Kirigami.Theme.positiveTextColor
-                     : card.batteryPercent > 20 ? Kirigami.Theme.neutralTextColor
-                     : Kirigami.Theme.negativeTextColor
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.topMargin: Kirigami.Units.smallSpacing
-            spacing: Kirigami.Units.smallSpacing
-
-            Rectangle {
-                implicitWidth: Kirigami.Units.gridUnit * 1.1
-                implicitHeight: implicitWidth
-                radius: width / 2
-                color: card.lightbarEnabled ? card.effectiveColor : "transparent"
-                border.width: 1
-                border.color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
-                                      Kirigami.Theme.textColor.b, 0.5)
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: i18n("Lightbar")
-                color: Kirigami.Theme.textColor
-                font.bold: true
-            }
-
-            PlasmaComponents3.Switch {
-                enabled: card.lightbarSupported
-                checked: card.lightbarEnabled
-                onToggled: Ds4Manager.setLightbarEnabled(card.deviceId, checked)
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
-
-            Repeater {
-                model: card.presets
-
-                delegate: Rectangle {
-                    id: swatch
-                    required property var modelData
-
-                    readonly property bool selected: Qt.colorEqual(card.lightbarColor, modelData.color)
-
-                    implicitWidth: Kirigami.Units.gridUnit * 1.1
-                    implicitHeight: implicitWidth
-                    radius: width / 2
-                    color: modelData.color
-                    opacity: card.lightbarEnabled ? 1.0 : 0.45
-                    border.width: selected ? 2 : 1
-                    border.color: selected ? Kirigami.Theme.highlightColor
-                                           : Qt.rgba(0, 0, 0, 0.3)
-
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: card.lightbarSupported
-                        onClicked: Ds4Manager.setLightbarColor(card.deviceId, swatch.modelData.color)
-                    }
-                }
-            }
-
-            Item {
-                Layout.fillWidth: true
-            }
-
-            PlasmaComponents3.ToolButton {
-                icon.name: "color-picker"
-                text: i18n("Custom")
-                display: PlasmaComponents3.ToolButton.TextBesideIcon
-                enabled: card.lightbarSupported
-                onClicked: colorDialog.open()
-            }
-        }
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
-
-            Text {
-                text: i18n("Brightness")
-                color: Kirigami.Theme.textColor
-            }
-
-            PlasmaComponents3.Slider {
-                Layout.fillWidth: true
-                from: 0
-                to: 100
-                stepSize: 1
-                enabled: card.lightbarSupported && card.lightbarEnabled
-                value: Math.round(card.lightbarBrightness / 255 * 100)
-                onMoved: Ds4Manager.setLightbarBrightness(card.deviceId, Math.round(value * 255 / 100))
-            }
-
-            Text {
-                Layout.minimumWidth: Kirigami.Units.gridUnit * 2.4
-                Layout.alignment: Qt.AlignRight
-                text: Math.round(card.lightbarBrightness / 255 * 100) + "%"
-                color: Kirigami.Theme.disabledTextColor
-                horizontalAlignment: Text.AlignRight
+                color: card.batteryColor
+                Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
             }
         }
 
         Text {
             Layout.fillWidth: true
-            visible: card.lastError.length > 0
-            text: card.lastError
-            color: Kirigami.Theme.negativeTextColor
-            wrapMode: Text.WordWrap
+            visible: !card.batteryKnown
+            text: i18n("Battery level unavailable")
+            color: Kirigami.Theme.disabledTextColor
             font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.85
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.topMargin: Kirigami.Units.smallSpacing * 0.5
+            Layout.bottomMargin: Kirigami.Units.smallSpacing * 0.5
+            implicitHeight: 1
+            color: card.hairline
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: lightbarColumn.implicitHeight + Kirigami.Units.largeSpacing * 1.5
+            radius: Kirigami.Units.smallSpacing
+            color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
+                           Kirigami.Theme.textColor.b, 0.035)
+            border.width: 1
+            border.color: card.hairline
+            opacity: card.lightbarSupported ? 1.0 : 0.55
+
+            ColumnLayout {
+                id: lightbarColumn
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.largeSpacing * 0.75
+                spacing: Kirigami.Units.smallSpacing
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Item {
+                        implicitWidth: Kirigami.Units.gridUnit * 1.5
+                        implicitHeight: implicitWidth
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: "transparent"
+                            border.width: 2
+                            border.color: card.lightbarEnabled
+                                ? Qt.rgba(card.lightbarColor.r, card.lightbarColor.g, card.lightbarColor.b, 0.45)
+                                : card.hairline
+                            Behavior on border.color { ColorAnimation { duration: 150 } }
+                        }
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: parent.width * 0.62
+                            height: width
+                            radius: width / 2
+                            color: card.lightbarEnabled ? card.effectiveColor : "transparent"
+                            border.width: 1
+                            border.color: card.hairline
+                            Behavior on color { ColorAnimation { duration: 150 } }
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+
+                        Text {
+                            text: i18n("Lightbar")
+                            color: Kirigami.Theme.textColor
+                            font.bold: true
+                        }
+
+                        Text {
+                            text: card.lightbarEnabled
+                                ? i18n("Brightness %1%", card.brightnessPercent)
+                                : i18n("Off")
+                            color: Kirigami.Theme.disabledTextColor
+                            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.82
+                        }
+                    }
+
+                    PlasmaComponents3.Switch {
+                        enabled: card.lightbarSupported
+                        checked: card.lightbarEnabled
+                        onToggled: Ds4Manager.setLightbarEnabled(card.deviceId, checked)
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing * 0.75
+
+                    Repeater {
+                        model: card.presets
+
+                        delegate: Item {
+                            id: swatch
+                            required property var modelData
+
+                            readonly property bool selected: Qt.colorEqual(card.lightbarColor, modelData.color)
+                            readonly property bool hovered: hoverArea.containsMouse
+
+                            implicitWidth: Kirigami.Units.gridUnit * 1.15
+                            implicitHeight: implicitWidth
+                            scale: hovered && card.lightbarSupported ? 1.15 : 1.0
+                            Behavior on scale {
+                                NumberAnimation { duration: 100; easing.type: Easing.OutQuad }
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: width / 2
+                                color: swatch.modelData.color
+                                opacity: card.lightbarEnabled ? 1.0 : 0.4
+                                border.width: swatch.selected ? 2 : 1
+                                border.color: swatch.selected ? Kirigami.Theme.highlightColor
+                                                              : Qt.rgba(0, 0, 0, 0.28)
+                            }
+
+                            MouseArea {
+                                id: hoverArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                enabled: card.lightbarSupported
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Ds4Manager.setLightbarColor(card.deviceId, swatch.modelData.color)
+                            }
+                        }
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    PlasmaComponents3.ToolButton {
+                        icon.name: "color-picker"
+                        text: i18n("Custom")
+                        display: PlasmaComponents3.ToolButton.TextBesideIcon
+                        enabled: card.lightbarSupported
+                        onClicked: colorDialog.open()
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing * 0.75
+
+                    Kirigami.Icon {
+                        source: "brightness-low"
+                        implicitWidth: Kirigami.Units.iconSizes.small
+                        implicitHeight: Kirigami.Units.iconSizes.small
+                        opacity: card.lightbarEnabled ? 1.0 : 0.4
+                    }
+
+                    PlasmaComponents3.Slider {
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 100
+                        stepSize: 1
+                        enabled: card.lightbarSupported && card.lightbarEnabled
+                        value: card.brightnessPercent
+                        onMoved: Ds4Manager.setLightbarBrightness(card.deviceId, Math.round(value * 255 / 100))
+                    }
+
+                    Kirigami.Icon {
+                        source: "brightness-high"
+                        implicitWidth: Kirigami.Units.iconSizes.small
+                        implicitHeight: Kirigami.Units.iconSizes.small
+                        opacity: card.lightbarEnabled ? 1.0 : 0.4
+                    }
+
+                    Text {
+                        Layout.minimumWidth: Kirigami.Units.gridUnit * 2.2
+                        Layout.alignment: Qt.AlignRight
+                        text: card.brightnessPercent + "%"
+                        color: Kirigami.Theme.disabledTextColor
+                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.85
+                        horizontalAlignment: Text.AlignRight
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: card.lastError.length > 0
+            spacing: Kirigami.Units.smallSpacing * 0.75
+
+            Kirigami.Icon {
+                source: "dialog-warning"
+                implicitWidth: Kirigami.Units.iconSizes.small
+                implicitHeight: Kirigami.Units.iconSizes.small
+                Layout.alignment: Qt.AlignTop
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: card.lastError
+                color: Kirigami.Theme.negativeTextColor
+                wrapMode: Text.WordWrap
+                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.85
+            }
         }
     }
 }

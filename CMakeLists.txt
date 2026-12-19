@@ -8,7 +8,7 @@ set(CMAKE_AUTOMOC ON)
 find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Qml)
 find_package(ECM 6.0 REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH} ${CMAKE_MODULE_PATH})
-find_package(KF6 6.0 REQUIRED COMPONENTS CoreAddons Config)
+find_package(KF6 6.0 REQUIRED COMPONENTS CoreAddons Config Notifications)
 
 add_library(ds4controlplugin SHARED
     src/ds4manager.cpp
@@ -17,7 +17,7 @@ add_library(ds4controlplugin SHARED
 )
 target_link_libraries(ds4controlplugin PRIVATE
     Qt6::Core Qt6::Gui Qt6::Qml
-    KF6::CoreAddons KF6::ConfigCore
+    KF6::CoreAddons KF6::ConfigCore KF6::Notifications
 )
 set_target_properties(ds4controlplugin PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/qml/org/dan2/ds4control"
@@ -31,7 +31,7 @@ add_executable(ds4ctl
 )
 target_link_libraries(ds4ctl PRIVATE
     Qt6::Core Qt6::Gui
-    KF6::CoreAddons KF6::ConfigCore
+    KF6::CoreAddons KF6::ConfigCore KF6::Notifications
 )
 set_target_properties(ds4ctl PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"

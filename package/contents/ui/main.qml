@@ -11,6 +11,8 @@ PlasmoidItem {
 
     Plasmoid.icon: "input-gaming"
     Plasmoid.status: Ds4Manager.count > 0 ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.PassiveStatus
+    Plasmoid.toolTipMainText: i18n("DS4 Controller")
+    Plasmoid.toolTipSubText: Ds4Manager.summaryText
 
     compactRepresentation: CompactRepresentation {
         plasmoidItem: root
