@@ -1,0 +1,738 @@
+#include "ds4manager.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QFileSystemWatcher>
+#include <QSocketNotifier>
+#include <QTimer>
+
+#include <KConfig>
+#include <KConfigGroup>
+#include <KSharedConfig>
+
+#include <cerrno>
+#include <cstring>
+#include <fcntl.h>
+#include <unistd.h>
+
+namespace {
+
+const QStringList s_watchedDirs = {
+    QStringLiteral("/sys/class/hidraw"),
+    QStringLiteral("/sys/class/power_supply"),
+    QStringLiteral("/sys/class/leds"),
+};
+
+QString readText(const QString &path)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return QString();
+    }
+    return QString::fromLocal8Bit(f.readAll()).trimmed();
+}
+
+int readInt(const QString &path, bool *ok = nullptr)
+{
+    bool parsed = false;
+    const int value = readText(path).toInt(&parsed);
+    if (ok) {
+        *ok = parsed;
+    }
+    return value;
+}
+
+QString configGroupFor(const QString &id)
+{
+    QString g = id;
+    g.replace(QLatin1Char(':'), QLatin1Char('-'));
+    g.replace(QLatin1Char('/'), QLatin1Char('_'));
+    return g;
+}
+
+// Linux kernel crc32_le() (reflected polynomial 0xEDB88320, no pre/post inversion).
+quint32 crc32Le(quint32 crc, const char *data, int len)
+{
+    static quint32 table[256];
+    static bool tableReady = false;
+    if (!tableReady) {
+        for (quint32 i = 0; i < 256; ++i) {
+            quint32 c = i;
+            for (int k = 0; k < 8; ++k) {
+                c = (c & 1) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
+            }
+            table[i] = c;
+        }
+        tableReady = true;
+    }
+    for (int i = 0; i < len; ++i) {
+        crc = table[(crc ^ static_cast<unsigned char>(data[i])) & 0xFFu] ^ (crc >> 8);
+    }
+    return crc;
+}
+
+} // namespace
+
+Ds4Manager::Ds4Manager(QObject *parent)
+    : QAbstractListModel(parent)
+{
+    m_watcher = new QFileSystemWatcher(this);
+    for (const QString &dir : s_watchedDirs) {
+        if (QDir(dir).exists()) {
+            m_watcher->addPath(dir);
+        }
+    }
+    connect(m_watcher, &QFileSystemWatcher::directoryChanged, this, [this](const QString &) {
+        m_rescanTimer->start();
+    });
+
+    m_rescanTimer = new QTimer(this);
+    m_rescanTimer->setSingleShot(true);
+    m_rescanTimer->setInterval(200);
+    connect(m_rescanTimer, &QTimer::timeout, this, &Ds4Manager::rescan);
+
+    m_pollTimer = new QTimer(this);
+    m_pollTimer->setInterval(2000);
+    connect(m_pollTimer, &QTimer::timeout, this, &Ds4Manager::refreshBattery);
+    m_pollTimer->start();
+
+    rescan();
+}
+
+Ds4Manager::~Ds4Manager()
+{
+    for (Device &d : m_devices) {
+        if (d.rawNotifier) {
+            d.rawNotifier->setEnabled(false);
+            delete d.rawNotifier;
+            d.rawNotifier = nullptr;
+        }
+        if (d.rawFd >= 0) {
+            ::close(d.rawFd);
+            d.rawFd = -1;
+        }
+    }
+}
+
+int Ds4Manager::rowCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : m_devices.size();
+}
+
+QString Ds4Manager::transportName(quint8 bus)
+{
+    switch (bus) {
+    case 3:
+        return QStringLiteral("usb");
+    case 5:
+        return QStringLiteral("bluetooth");
+    default:
+        return QStringLiteral("unknown");
+    }
+}
+
+QVariant Ds4Manager::data(const QModelIndex &index, int role) const
+{
+    if (!index.isValid() || index.row() < 0 || index.row() >= m_devices.size()) {
+        return QVariant();
+    }
+    const Device &d = m_devices.at(index.row());
+    switch (role) {
+    case IdRole:
+        return d.id;
+    case MacRole:
+        return d.mac;
+    case NameRole:
+        return d.name;
+    case VendorIdRole:
+        return d.vendorId;
+    case ProductIdRole:
+        return d.productId;
+    case TransportRole:
+        return transportName(d.bus);
+    case HidrawNameRole:
+        return d.hidrawName;
+    case BatteryPercentRole:
+        return d.batteryPercent;
+    case BatteryStatusRole:
+        return d.batteryStatus;
+    case ChargingRole:
+        return d.charging;
+    case BatteryKnownRole:
+        return d.batteryKnown;
+    case KernelDriverRole:
+        return d.kernelDriver;
+    case LightbarSupportedRole:
+        return !d.hidrawPath.isEmpty();
+    case ColorRole:
+        return d.color;
+    case BrightnessRole:
+        return d.brightness;
+    case LightbarEnabledRole:
+        return d.enabled;
+    case LastErrorRole:
+        return d.lastError;
+    default:
+        return QVariant();
+    }
+}
+
+QHash<int, QByteArray> Ds4Manager::roleNames() const
+{
+    return {
+        {IdRole, "deviceId"},
+        {MacRole, "mac"},
+        {NameRole, "deviceName"},
+        {VendorIdRole, "vendorId"},
+        {ProductIdRole, "productId"},
+        {TransportRole, "transport"},
+        {HidrawNameRole, "hidrawName"},
+        {BatteryPercentRole, "batteryPercent"},
+        {BatteryStatusRole, "batteryStatus"},
+        {ChargingRole, "charging"},
+        {BatteryKnownRole, "batteryKnown"},
+        {KernelDriverRole, "kernelDriver"},
+        {LightbarSupportedRole, "lightbarSupported"},
+        {ColorRole, "lightbarColor"},
+        {BrightnessRole, "lightbarBrightness"},
+        {LightbarEnabledRole, "lightbarEnabled"},
+        {LastErrorRole, "lastError"},
+    };
+}
+
+int Ds4Manager::indexOfId(const QString &id) const
+{
+    for (int i = 0; i < m_devices.size(); ++i) {
+        if (m_devices.at(i).id == id) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+QVector<Ds4Manager::Device> Ds4Manager::scanDevices()
+{
+    static const QSet<quint16> ds4Products = {0x05C4, 0x09CC, 0x0BA0};
+    static const QSet<quint16> ps5Products = {0x0CE6, 0x0DF2};
+
+    QVector<Device> result;
+
+    const QDir hidrawClass(QStringLiteral("/sys/class/hidraw"));
+    const QStringList entries = hidrawClass.entryList(
+        QStringList() << QStringLiteral("hidraw*"),
+        QDir::AllEntries | QDir::NoDotAndDotDot | QDir::System);
+
+    for (const QString &hname : entries) {
+        const QString sysPath = QStringLiteral("/sys/class/hidraw/") + hname;
+        const QString deviceDir = QFileInfo(sysPath + QStringLiteral("/device")).canonicalFilePath();
+        if (deviceDir.isEmpty()) {
+            continue;
+        }
+
+        QMap<QString, QString> uevent;
+        QFile uf(deviceDir + QStringLiteral("/uevent"));
+        if (!uf.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            continue;
+        }
+        // Read all at once: QFile::atEnd() can misbehave on sysfs attributes
+        // that report a synthetic size of 4096 and return 0 bytes at EOF.
+        const QByteArray ueventData = uf.readAll();
+        for (const QByteArray &rawLine : ueventData.split('\n')) {
+            const QString line = QString::fromLocal8Bit(rawLine).trimmed();
+            const int eq = line.indexOf(QLatin1Char('='));
+            if (eq > 0) {
+                uevent.insert(line.left(eq), line.mid(eq + 1));
+            }
+        }
+
+        const QStringList idParts = uevent.value(QStringLiteral("HID_ID")).split(QLatin1Char(':'));
+        if (idParts.size() != 3) {
+            continue;
+        }
+        bool okBus = false, okVid = false, okPid = false;
+        const quint32 bus = idParts.at(0).toUInt(&okBus, 16);
+        const quint32 vid = idParts.at(1).toUInt(&okVid, 16);
+        const quint32 pid = idParts.at(2).toUInt(&okPid, 16);
+        if (!okBus || !okVid || !okPid) {
+            continue;
+        }
+
+        QString driver = uevent.value(QStringLiteral("DRIVER"));
+        if (driver.isEmpty()) {
+            driver = QFileInfo(deviceDir + QStringLiteral("/driver")).symLinkTarget().section(QLatin1Char('/'), -1);
+        }
+        const bool kernelDriver = (driver == QLatin1String("playstation"));
+
+        // Power supply (provided by hid-playstation)
+        QString psName;
+        const QDir psDir(deviceDir + QStringLiteral("/power_supply"));
+        for (const QString &n : psDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            if (n.startsWith(QLatin1String("ps-controller-battery-"))) {
+                psName = n;
+                break;
+            }
+        }
+
+        // Lightbar LEDs (provided by hid-playstation)
+        Device d;
+        const QDir ledsDir(deviceDir + QStringLiteral("/leds"));
+        for (const QString &n : ledsDir.entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::System)) {
+            const QString attr = QStringLiteral("/sys/class/leds/") + n + QStringLiteral("/brightness");
+            if (n.endsWith(QLatin1String(":red"))) {
+                d.ledRedPath = attr;
+            } else if (n.endsWith(QLatin1String(":green"))) {
+                d.ledGreenPath = attr;
+            } else if (n.endsWith(QLatin1String(":blue"))) {
+                d.ledBluePath = attr;
+            } else if (n.endsWith(QLatin1String(":global"))) {
+                d.ledGlobalPath = attr;
+            }
+        }
+
+        const bool isKnownDs4 = (vid == 0x054C && ds4Products.contains(static_cast<quint16>(pid)));
+        const bool isKernelDs4 = kernelDriver
+            && !ps5Products.contains(static_cast<quint16>(pid))
+            && !psName.isEmpty()
+            && !d.ledRedPath.isEmpty();
+        if (!isKnownDs4 && !isKernelDs4) {
+            continue;
+        }
+
+        d.hidrawName = hname;
+        d.hidrawPath = QStringLiteral("/dev/") + hname;
+        d.vendorId = static_cast<quint16>(vid);
+        d.productId = static_cast<quint16>(pid);
+        d.bus = static_cast<quint8>(bus);
+        d.kernelDriver = kernelDriver;
+
+        switch (d.productId) {
+        case 0x05C4:
+            d.name = QStringLiteral("DualShock 4");
+            break;
+        case 0x09CC:
+            d.name = QStringLiteral("DualShock 4 v2");
+            break;
+        case 0x0BA0:
+            d.name = QStringLiteral("DualShock 4 (USB dongle)");
+            break;
+        default:
+            d.name = uevent.value(QStringLiteral("HID_NAME"), QStringLiteral("DualShock 4"));
+            break;
+        }
+
+        QString mac = uevent.value(QStringLiteral("HID_UNIQ")).toLower();
+        if (mac.isEmpty() && !psName.isEmpty()) {
+            mac = psName.mid(QStringLiteral("ps-controller-battery-").size());
+        }
+        d.mac = mac;
+        d.id = mac.isEmpty() ? d.hidrawName : mac;
+
+        if (!psName.isEmpty()) {
+            d.kernelBattery = true;
+            d.powerSupplyPath = QStringLiteral("/sys/class/power_supply/") + psName;
+        }
+
+        result.append(d);
+    }
+
+    return result;
+}
+
+void Ds4Manager::rescan()
+{
+    for (const QString &dir : s_watchedDirs) {
+        if (QDir(dir).exists() && !m_watcher->directories().contains(dir)) {
+            m_watcher->addPath(dir);
+        }
+    }
+
+    const QVector<Device> scanned = scanDevices();
+    QStringList scannedIds;
+    for (const Device &s : scanned) {
+        scannedIds << s.id;
+    }
+
+    // Drop devices that disappeared
+    for (int i = m_devices.size() - 1; i >= 0; --i) {
+        if (!scannedIds.contains(m_devices.at(i).id)) {
+            closeRaw(m_devices[i], false);
+            beginRemoveRows(QModelIndex(), i, i);
+            m_devices.removeAt(i);
+            endRemoveRows();
+            emit countChanged();
+        }
+    }
+
+    for (const Device &s : scanned) {
+        const int existing = indexOfId(s.id);
+        if (existing >= 0) {
+            Device &d = m_devices[existing];
+            const bool hadKernelBattery = d.kernelBattery;
+            d.name = s.name;
+            d.hidrawName = s.hidrawName;
+            d.hidrawPath = s.hidrawPath;
+            d.bus = s.bus;
+            d.kernelDriver = s.kernelDriver;
+            d.powerSupplyPath = s.powerSupplyPath;
+            d.kernelBattery = s.kernelBattery;
+            d.ledRedPath = s.ledRedPath;
+            d.ledGreenPath = s.ledGreenPath;
+            d.ledBluePath = s.ledBluePath;
+            d.ledGlobalPath = s.ledGlobalPath;
+
+            if (d.kernelBattery) {
+                closeRaw(d, true);
+                d.rawBatteryValid = false;
+                refreshBattery();
+            } else if (!hadKernelBattery && d.rawFd < 0) {
+                openRaw(d);
+            }
+            if (!d.kernelBattery && d.rawFd < 0) {
+                openRaw(d);
+            }
+            emit dataChanged(index(existing), index(existing));
+            continue;
+        }
+
+        // New device
+        Device nd = s;
+        const bool hadConfig = loadConfig(nd);
+        if (!hadConfig) {
+            initFromKernelLeds(nd);
+        }
+
+        beginInsertRows(QModelIndex(), m_devices.size(), m_devices.size());
+        m_devices.append(nd);
+        endInsertRows();
+        emit countChanged();
+
+        const int row = m_devices.size() - 1;
+        if (!m_devices[row].kernelBattery) {
+            openRaw(m_devices[row]);
+        } else {
+            refreshBattery();
+        }
+        if (hadConfig) {
+            applyLightbar(row);
+        } else if (!m_devices[row].lastError.isEmpty()) {
+            emit dataChanged(index(row), index(row), {LastErrorRole});
+        }
+    }
+}
+
+void Ds4Manager::refreshBattery()
+{
+    for (int i = 0; i < m_devices.size(); ++i) {
+        Device &d = m_devices[i];
+        if (!d.kernelBattery || d.powerSupplyPath.isEmpty()) {
+            continue;
+        }
+        bool okCap = false;
+        const int pct = readInt(d.powerSupplyPath + QStringLiteral("/capacity"), &okCap);
+        const QString status = readText(d.powerSupplyPath + QStringLiteral("/status"));
+        const bool charging = (status.compare(QLatin1String("Charging"), Qt::CaseInsensitive) == 0);
+        const bool known = okCap && pct >= 0;
+        if (pct == d.batteryPercent && status == d.batteryStatus && charging == d.charging && known == d.batteryKnown) {
+            continue;
+        }
+        d.batteryPercent = okCap ? pct : -1;
+        d.batteryStatus = status.isEmpty() ? QStringLiteral("Unknown") : status;
+        d.charging = charging;
+        d.batteryKnown = known;
+        emit dataChanged(index(i), index(i),
+                         {BatteryPercentRole, BatteryStatusRole, ChargingRole, BatteryKnownRole});
+    }
+}
+
+void Ds4Manager::initFromKernelLeds(Device &d)
+{
+    bool okR = false, okG = false, okB = false;
+    const int r = readInt(d.ledRedPath, &okR);
+    const int g = readInt(d.ledGreenPath, &okG);
+    const int b = readInt(d.ledBluePath, &okB);
+    if (okR && okG && okB) {
+        d.color = QColor(qBound(0, r, 255), qBound(0, g, 255), qBound(0, b, 255));
+    }
+    bool okGlobal = false;
+    const int global = readInt(d.ledGlobalPath, &okGlobal);
+    if (okGlobal) {
+        d.enabled = global > 0;
+    }
+    d.brightness = 255;
+}
+
+bool Ds4Manager::loadConfig(Device &d)
+{
+    KSharedConfigPtr cfg = KSharedConfig::openConfig(QStringLiteral("ds4controlrc"));
+    KConfigGroup devices(cfg, QStringLiteral("Devices"));
+    KConfigGroup g = devices.group(configGroupFor(d.id));
+    if (!g.hasKey(QStringLiteral("color"))) {
+        return false;
+    }
+    const QColor c = QColor(g.readEntry(QStringLiteral("color"), QStringLiteral("#0000ff")));
+    if (c.isValid()) {
+        d.color = c;
+    }
+    d.brightness = qBound(0, g.readEntry(QStringLiteral("brightness"), 255), 255);
+    d.enabled = g.readEntry(QStringLiteral("enabled"), true);
+    return true;
+}
+
+void Ds4Manager::saveConfig(const Device &d) const
+{
+    KSharedConfigPtr cfg = KSharedConfig::openConfig(QStringLiteral("ds4controlrc"));
+    KConfigGroup devices(cfg, QStringLiteral("Devices"));
+    KConfigGroup g = devices.group(configGroupFor(d.id));
+    g.writeEntry(QStringLiteral("color"), d.color.name(QColor::HexRgb));
+    g.writeEntry(QStringLiteral("brightness"), d.brightness);
+    g.writeEntry(QStringLiteral("enabled"), d.enabled);
+    cfg->syncNow();
+}
+
+void Ds4Manager::applyLightbar(int row)
+{
+    if (row < 0 || row >= m_devices.size()) {
+        return;
+    }
+    Device &d = m_devices[row];
+    if (d.hidrawPath.isEmpty()) {
+        d.lastError = QStringLiteral("No hidraw device available");
+        emit dataChanged(index(row), index(row), {LastErrorRole});
+        return;
+    }
+
+    const int r = d.enabled ? qRound(d.color.red() * d.brightness / 255.0) : 0;
+    const int g = d.enabled ? qRound(d.color.green() * d.brightness / 255.0) : 0;
+    const int b = d.enabled ? qRound(d.color.blue() * d.brightness / 255.0) : 0;
+    const QByteArray report = buildOutputReport(d.bus, r, g, b);
+
+    const QByteArray path = QFile::encodeName(d.hidrawPath);
+    const int fd = ::open(path.constData(), O_RDWR | O_CLOEXEC);
+    if (fd < 0) {
+        d.lastError = QStringLiteral("Cannot open %1: %2")
+                          .arg(d.hidrawPath, QString::fromLocal8Bit(std::strerror(errno)));
+        emit dataChanged(index(row), index(row), {ColorRole, BrightnessRole, LightbarEnabledRole, LastErrorRole});
+        return;
+    }
+    ssize_t written = 0;
+    do {
+        written = ::write(fd, report.constData(), static_cast<size_t>(report.size()));
+    } while (written < 0 && errno == EINTR);
+    const int err = (written < 0) ? errno : 0;
+    ::close(fd);
+
+    if (written != report.size()) {
+        d.lastError = QStringLiteral("Failed to write lightbar report: %1")
+                          .arg(err ? QString::fromLocal8Bit(std::strerror(err)) : QStringLiteral("short write"));
+    } else {
+        d.lastError.clear();
+    }
+    emit dataChanged(index(row), index(row), {ColorRole, BrightnessRole, LightbarEnabledRole, LastErrorRole});
+}
+
+QByteArray Ds4Manager::buildOutputReport(quint8 bus, int red, int green, int blue)
+{
+    const char r = static_cast<char>(qBound(0, red, 255));
+    const char g = static_cast<char>(qBound(0, green, 255));
+    const char b = static_cast<char>(qBound(0, blue, 255));
+
+    if (bus == 5) { // Bluetooth
+        QByteArray report(78, '\0');
+        report[0] = static_cast<char>(0x11); // DS4_OUTPUT_REPORT_BT
+        report[1] = static_cast<char>(0x80 | 0x40); // HWCTL_HID | HWCTL_CRC32
+        report[2] = static_cast<char>(0x00); // audio_control
+        report[3] = static_cast<char>(0x03); // valid_flag0: MOTOR | LED
+        report[4] = static_cast<char>(0x00);
+        report[5] = static_cast<char>(0x00);
+        report[6] = static_cast<char>(0x00); // motor_right
+        report[7] = static_cast<char>(0x00); // motor_left
+        report[8] = r;
+        report[9] = g;
+        report[10] = b;
+        report[11] = static_cast<char>(0x00); // blink_on
+        report[12] = static_cast<char>(0x00); // blink_off
+        const char seed = static_cast<char>(0xA2); // PS_OUTPUT_CRC32_SEED
+        quint32 crc = crc32Le(0xFFFFFFFFu, &seed, 1);
+        crc = crc32Le(crc, report.constData(), 74);
+        crc = ~crc;
+        report[74] = static_cast<char>(crc & 0xFF);
+        report[75] = static_cast<char>((crc >> 8) & 0xFF);
+        report[76] = static_cast<char>((crc >> 16) & 0xFF);
+        report[77] = static_cast<char>((crc >> 24) & 0xFF);
+        return report;
+    }
+
+    // USB
+    QByteArray report(32, '\0');
+    report[0] = static_cast<char>(0x05); // DS4_OUTPUT_REPORT_USB
+    report[1] = static_cast<char>(0x03); // valid_flag0: MOTOR | LED
+    report[2] = static_cast<char>(0x00);
+    report[3] = static_cast<char>(0x00);
+    report[4] = static_cast<char>(0x00); // motor_right
+    report[5] = static_cast<char>(0x00); // motor_left
+    report[6] = r;
+    report[7] = g;
+    report[8] = b;
+    report[9] = static_cast<char>(0x00);
+    report[10] = static_cast<char>(0x00);
+    return report;
+}
+
+void Ds4Manager::setLightbarColor(const QString &id, const QColor &color)
+{
+    const int row = indexOfId(id);
+    if (row < 0 || !color.isValid()) {
+        return;
+    }
+    m_devices[row].color = color;
+    saveConfig(m_devices.at(row));
+    applyLightbar(row);
+}
+
+void Ds4Manager::setLightbarBrightness(const QString &id, int brightness)
+{
+    const int row = indexOfId(id);
+    if (row < 0) {
+        return;
+    }
+    m_devices[row].brightness = qBound(0, brightness, 255);
+    saveConfig(m_devices.at(row));
+    applyLightbar(row);
+}
+
+void Ds4Manager::setLightbarEnabled(const QString &id, bool enabled)
+{
+    const int row = indexOfId(id);
+    if (row < 0) {
+        return;
+    }
+    m_devices[row].enabled = enabled;
+    saveConfig(m_devices.at(row));
+    applyLightbar(row);
+}
+
+void Ds4Manager::refresh()
+{
+    rescan();
+    refreshBattery();
+}
+
+void Ds4Manager::openRaw(Device &d)
+{
+    if (d.rawFd >= 0 || d.kernelBattery || d.hidrawPath.isEmpty()) {
+        return;
+    }
+    const int fd = ::open(QFile::encodeName(d.hidrawPath).constData(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) {
+        d.lastError = QStringLiteral("Cannot open %1 for reading: %2")
+                          .arg(d.hidrawPath, QString::fromLocal8Bit(std::strerror(errno)));
+        return;
+    }
+    d.rawFd = fd;
+    d.rawNotifier = new QSocketNotifier(fd, QSocketNotifier::Read, this);
+    const QString id = d.id;
+    connect(d.rawNotifier, &QSocketNotifier::activated, this,
+            [this, id](QSocketDescriptor, QSocketNotifier::Type) { onRawReadable(id); });
+}
+
+void Ds4Manager::closeRaw(Device &d, bool deferred)
+{
+    if (d.rawNotifier) {
+        d.rawNotifier->setEnabled(false);
+        if (deferred) {
+            d.rawNotifier->deleteLater();
+        } else {
+            delete d.rawNotifier;
+        }
+        d.rawNotifier = nullptr;
+    }
+    if (d.rawFd >= 0) {
+        ::close(d.rawFd);
+        d.rawFd = -1;
+    }
+}
+
+void Ds4Manager::onRawReadable(const QString &id)
+{
+    const int row = indexOfId(id);
+    if (row < 0) {
+        return;
+    }
+    Device &d = m_devices[row];
+    if (d.rawFd < 0) {
+        return;
+    }
+    for (;;) {
+        unsigned char buf[128];
+        const ssize_t n = ::read(d.rawFd, buf, sizeof(buf));
+        if (n > 0) {
+            parseRawReport(row, buf, static_cast<int>(n));
+        } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+            break;
+        } else if (n < 0 && errno == EINTR) {
+            continue;
+        } else {
+            closeRaw(d, true);
+            break;
+        }
+    }
+}
+
+void Ds4Manager::parseRawReport(int row, const unsigned char *data, int len)
+{
+    if (len < 1) {
+        return;
+    }
+    const quint8 reportId = data[0];
+    int offset = -1;
+    if (reportId == 0x01 && len >= 32) {
+        offset = 30; // USB full report (report id + 3 bytes status at common offset 29)
+    } else if (reportId == 0x11 && len >= 34) {
+        offset = 32; // Bluetooth full report (3 byte header + common offset 29)
+    }
+    if (offset < 0) {
+        return;
+    }
+
+    const quint8 status0 = data[offset];
+    const bool cable = (status0 & 0x10) != 0;
+    const int level = status0 & 0x0F;
+    int pct = 0;
+    bool charging = false;
+    QString status;
+    if (cable) {
+        if (level < 10) {
+            pct = level * 10 + 5;
+            charging = true;
+            status = QStringLiteral("Charging");
+        } else if (level == 10) {
+            pct = 100;
+            charging = true;
+            status = QStringLiteral("Charging");
+        } else if (level == 11) {
+            pct = 100;
+            status = QStringLiteral("Full");
+        } else {
+            pct = 0;
+            status = QStringLiteral("Unknown");
+        }
+    } else {
+        pct = (level < 10) ? level * 10 + 5 : 100;
+        status = QStringLiteral("Discharging");
+    }
+
+    Device &d = m_devices[row];
+    if (d.rawBatteryValid && d.batteryPercent == pct && d.charging == charging
+        && d.batteryStatus == status && d.batteryKnown) {
+        return;
+    }
+    d.rawBatteryValid = true;
+    d.batteryPercent = pct;
+    d.batteryStatus = status;
+    d.charging = charging;
+    d.batteryKnown = true;
+    d.lastError.clear();
+    emit dataChanged(index(row), index(row),
+                     {BatteryPercentRole, BatteryStatusRole, ChargingRole, BatteryKnownRole, LastErrorRole});
+}

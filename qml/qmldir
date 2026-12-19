@@ -1,0 +1,3 @@
+module org.dan2.ds4control
+plugin ds4controlplugin
+classname Ds4ControlPlugin
