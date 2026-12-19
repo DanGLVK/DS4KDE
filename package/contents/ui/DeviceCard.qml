@@ -23,6 +23,7 @@ Rectangle {
     required property color lightbarColor
     required property int lightbarBrightness
     required property bool lightbarEnabled
+    required property bool minimalOff
     required property string lastError
 
     readonly property real effectiveFactor: lightbarEnabled ? lightbarBrightness / 255.0 : 0.0
@@ -379,6 +380,15 @@ Rectangle {
                         font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.85
                         horizontalAlignment: Text.AlignRight
                     }
+                }
+
+                PlasmaComponents3.CheckBox {
+                    Layout.fillWidth: true
+                    enabled: card.lightbarSupported
+                    text: i18n("Clone: stay dim instead of off")
+                    checked: card.minimalOff
+                    onToggled: Ds4Manager.setMinimalOff(card.deviceId, checked)
+                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.85
                 }
             }
         }

@@ -32,6 +32,7 @@ public:
         ColorRole,
         BrightnessRole,
         LightbarEnabledRole,
+        MinimalOffRole,
         LastErrorRole
     };
     Q_ENUM(Roles)
@@ -48,6 +49,7 @@ public:
     Q_INVOKABLE void setLightbarColor(const QString &id, const QColor &color);
     Q_INVOKABLE void setLightbarBrightness(const QString &id, int brightness);
     Q_INVOKABLE void setLightbarEnabled(const QString &id, bool enabled);
+    Q_INVOKABLE void setMinimalOff(const QString &id, bool enabled);
     Q_INVOKABLE void refresh();
 
     // Builds a DS4 output report (USB 0x05 / Bluetooth 0x11 + CRC32) for the given bus.
@@ -81,6 +83,7 @@ private:
         QColor color = QColor(0, 0, 255);
         int brightness = 255;
         bool enabled = true;
+        bool minimalOff = false;
         int rawFd = -1;
         QSocketNotifier *rawNotifier = nullptr;
         bool rawBatteryValid = false;

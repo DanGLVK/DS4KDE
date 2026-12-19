@@ -193,6 +193,8 @@ QVariant Ds4Manager::data(const QModelIndex &index, int role) const
         return d.brightness;
     case LightbarEnabledRole:
         return d.enabled;
+    case MinimalOffRole:
+        return d.minimalOff;
     case LastErrorRole:
         return d.lastError;
     default:
@@ -219,6 +221,7 @@ QHash<int, QByteArray> Ds4Manager::roleNames() const
         {ColorRole, "lightbarColor"},
         {BrightnessRole, "lightbarBrightness"},
         {LightbarEnabledRole, "lightbarEnabled"},
+        {MinimalOffRole, "minimalOff"},
         {LastErrorRole, "lastError"},
     };
 }
@@ -505,6 +508,7 @@ bool Ds4Manager::loadConfig(Device &d)
     }
     d.brightness = qBound(0, g.readEntry(QStringLiteral("brightness"), 255), 255);
     d.enabled = g.readEntry(QStringLiteral("enabled"), true);
+    d.minimalOff = g.readEntry(QStringLiteral("minimalOff"), false);
     return true;
 }
 
@@ -516,6 +520,7 @@ void Ds4Manager::saveConfig(const Device &d) const
     g.writeEntry(QStringLiteral("color"), d.color.name(QColor::HexRgb));
     g.writeEntry(QStringLiteral("brightness"), d.brightness);
     g.writeEntry(QStringLiteral("enabled"), d.enabled);
+    g.writeEntry(QStringLiteral("minimalOff"), d.minimalOff);
     cfg->syncNow();
 }
 
@@ -531,9 +536,15 @@ void Ds4Manager::applyLightbar(int row)
         return;
     }
 
-    const int r = d.enabled ? qRound(d.color.red() * d.brightness / 255.0) : 0;
-    const int g = d.enabled ? qRound(d.color.green() * d.brightness / 255.0) : 0;
-    const int b = d.enabled ? qRound(d.color.blue() * d.brightness / 255.0) : 0;
+    int r = d.enabled ? qRound(d.color.red() * d.brightness / 255.0) : 0;
+    int g = d.enabled ? qRound(d.color.green() * d.brightness / 255.0) : 0;
+    int b = d.enabled ? qRound(d.color.blue() * d.brightness / 255.0) : 0;
+    // Some clone firmwares treat RGB(0,0,0) as "reset to default" and jump to
+    // maximum brightness. When the user enables the clone workaround, send a
+    // single blue step instead, which these pads render as an almost-dark glow.
+    if (d.minimalOff && r == 0 && g == 0 && b == 0) {
+        b = 1;
+    }
     const QByteArray report = buildOutputReport(d.bus, r, g, b);
 
     const QByteArray path = QFile::encodeName(d.hidrawPath);
@@ -541,7 +552,7 @@ void Ds4Manager::applyLightbar(int row)
     if (fd < 0) {
         d.lastError = QStringLiteral("Cannot open %1: %2")
                           .arg(d.hidrawPath, QString::fromLocal8Bit(std::strerror(errno)));
-        emit dataChanged(index(row), index(row), {ColorRole, BrightnessRole, LightbarEnabledRole, LastErrorRole});
+        emit dataChanged(index(row), index(row), {ColorRole, BrightnessRole, LightbarEnabledRole, MinimalOffRole, LastErrorRole});
         return;
     }
     ssize_t written = 0;
@@ -557,7 +568,7 @@ void Ds4Manager::applyLightbar(int row)
     } else {
         d.lastError.clear();
     }
-    emit dataChanged(index(row), index(row), {ColorRole, BrightnessRole, LightbarEnabledRole, LastErrorRole});
+    emit dataChanged(index(row), index(row), {ColorRole, BrightnessRole, LightbarEnabledRole, MinimalOffRole, LastErrorRole});
 }
 
 QByteArray Ds4Manager::buildOutputReport(quint8 bus, int red, int green, int blue)
@@ -637,6 +648,17 @@ void Ds4Manager::setLightbarEnabled(const QString &id, bool enabled)
         return;
     }
     m_devices[row].enabled = enabled;
+    saveConfig(m_devices.at(row));
+    applyLightbar(row);
+}
+
+void Ds4Manager::setMinimalOff(const QString &id, bool enabled)
+{
+    const int row = indexOfId(id);
+    if (row < 0) {
+        return;
+    }
+    m_devices[row].minimalOff = enabled;
     saveConfig(m_devices.at(row));
     applyLightbar(row);
 }

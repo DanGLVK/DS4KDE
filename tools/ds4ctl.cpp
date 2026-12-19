@@ -32,6 +32,7 @@ int main(int argc, char **argv)
                 << " | color=" << mgr.data(idx, Ds4Manager::ColorRole).value<QColor>().name()
                 << " brightness=" << mgr.data(idx, Ds4Manager::BrightnessRole).toInt()
                 << " enabled=" << mgr.data(idx, Ds4Manager::LightbarEnabledRole).toBool()
+                << " minimalOff=" << mgr.data(idx, Ds4Manager::MinimalOffRole).toBool()
                 << " | hidraw=" << mgr.data(idx, Ds4Manager::HidrawNameRole).toString()
                 << " | err=" << mgr.data(idx, Ds4Manager::LastErrorRole).toString()
                 << "\n";
@@ -52,6 +53,8 @@ int main(int argc, char **argv)
             mgr.setLightbarBrightness(args[2], args[3].toInt());
         } else if (args.size() >= 4 && args[1] == QLatin1String("enabled")) {
             mgr.setLightbarEnabled(args[2], args[3] != QLatin1String("false") && args[3] != QLatin1String("0"));
+        } else if (args.size() >= 4 && args[1] == QLatin1String("minimaloff")) {
+            mgr.setMinimalOff(args[2], args[3] != QLatin1String("false") && args[3] != QLatin1String("0"));
         }
         if (args.size() >= 2 && args[1] == QLatin1String("watch")) {
             QTimer *t = new QTimer(&app);

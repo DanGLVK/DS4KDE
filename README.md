@@ -32,6 +32,14 @@ A Plasma 6 applet to monitor and control Sony DualShock 4 controllers
   through `KNotification`, so they appear in Plasma's notification popup and
   history. The applet tooltip also shows a live summary.
 
+## Clone lightbar workaround
+
+Some cheap DualShock 4 clones treat an all-zero RGB command as "reset" and jump
+to maximum brightness instead of turning off. Enable **Clone: stay dim instead
+of off** in the controller card (persisted per controller as `minimalOff=true`
+in `~/.config/ds4controlrc`); the applet then emits RGB `(0,0,1)`, which those
+firmwares render as an almost-dark glow. CLI: `ds4ctl minimaloff <id> true`.
+
 ## Architecture
 
 | File | Purpose |
