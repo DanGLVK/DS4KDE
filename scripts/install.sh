@@ -20,6 +20,7 @@ DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}"
 NOTIFYRC_DIR="$DATA_DIR/knotifications6"
 SOUNDS_DIR="$DATA_DIR/sounds"
 install -Dm644 "$ROOT/ds4control.notifyrc" "$NOTIFYRC_DIR/ds4control.notifyrc"
+install -Dm644 "$ROOT/sounds/connected.wav" "$SOUNDS_DIR/ds4control-connected.wav"
 install -Dm644 "$ROOT/sounds/charging.wav" "$SOUNDS_DIR/ds4control-charging.wav"
 install -Dm644 "$ROOT/sounds/charged.wav" "$SOUNDS_DIR/ds4control-charged.wav"
 

@@ -9,7 +9,8 @@ IconName=input-gaming
 Name=Controller connected
 Name[pt_BR]=Controle conectado
 Comment=A DualShock 4 controller was connected
-Action=Popup
+Action=Popup|Sound
+Sound=ds4control-connected.wav
 
 [Event/ds4-disconnected]
 Name=Controller disconnected
