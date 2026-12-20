@@ -402,6 +402,7 @@ void Ds4Manager::rescan()
         if (existing >= 0) {
             Device &d = m_devices[existing];
             const bool hadKernelBattery = d.kernelBattery;
+            const bool hidrawChanged = d.hidrawPath != s.hidrawPath || d.hidrawName != s.hidrawName;
             bool changed = false;
             auto update = [&changed](auto &field, const auto &value) {
                 if (field != value) {
@@ -421,10 +422,14 @@ void Ds4Manager::rescan()
             update(d.ledBluePath, s.ledBluePath);
             update(d.ledGlobalPath, s.ledGlobalPath);
 
+            if (hidrawChanged) {
+                closeRaw(d, true);
+                d.rawBatteryValid = false;
+            }
             if (d.kernelBattery) {
                 closeRaw(d, true);
                 d.rawBatteryValid = false;
-            } else if (!hadKernelBattery && d.rawFd < 0) {
+            } else if ((!hadKernelBattery || hidrawChanged) && d.rawFd < 0) {
                 openRaw(d);
             }
             if (!d.kernelBattery && d.rawFd < 0) {
@@ -432,6 +437,14 @@ void Ds4Manager::rescan()
             }
             if (changed) {
                 emit dataChanged(index(existing), index(existing));
+            }
+            if (hidrawChanged) {
+                // The hidraw node was replaced (e.g. fast reconnect). Re-apply
+                // the saved lightbar state to the new node, including a delayed
+                // pass in case the controller was not ready yet.
+                applyLightbar(existing);
+                reapplyLightbarLater(d.id, 700, 2);
+                reapplyLightbarLater(d.id, 2000, 2);
             }
             continue;
         }
@@ -454,6 +467,13 @@ void Ds4Manager::rescan()
         }
         if (hadConfig) {
             applyLightbar(row);
+            // The kernel driver may send its own default lightbar report while
+            // probing/initializing the controller, which can overwrite our
+            // first write. Re-apply once on the next event loop turn. If the
+            // write fails (e.g. the HID connection is still settling), retry
+            // with a short backoff as well.
+            reapplyLightbarLater(m_devices[row].id, 700, 2);
+            reapplyLightbarLater(m_devices[row].id, 2000, 2);
         } else if (!m_devices[row].lastError.isEmpty()) {
             emit dataChanged(index(row), index(row), {LastErrorRole});
         }
@@ -532,6 +552,20 @@ void Ds4Manager::saveConfig(const Device &d) const
     g.writeEntry(QStringLiteral("enabled"), d.enabled);
     g.writeEntry(QStringLiteral("minimalOff"), d.minimalOff);
     cfg->syncNow();
+}
+
+void Ds4Manager::reapplyLightbarLater(const QString &id, int delayMs, int remainingRetries)
+{
+    QTimer::singleShot(delayMs, this, [this, id, remainingRetries]() {
+        const int row = indexOfId(id);
+        if (row < 0) {
+            return;
+        }
+        applyLightbar(row);
+        if (!m_devices.at(row).lastError.isEmpty() && remainingRetries > 0) {
+            reapplyLightbarLater(id, 500, remainingRetries - 1);
+        }
+    });
 }
 
 void Ds4Manager::applyLightbar(int row)

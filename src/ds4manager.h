@@ -102,6 +102,7 @@ private:
     bool loadConfig(Device &d);
     void saveConfig(const Device &d) const;
     void applyLightbar(int row);
+    void reapplyLightbarLater(const QString &id, int delayMs, int remainingRetries);
     void openRaw(Device &d);
     void closeRaw(Device &d, bool deferred);
     void onRawReadable(const QString &id);
