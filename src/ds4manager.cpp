@@ -787,6 +787,21 @@ void Ds4Manager::parseRawReport(int row, const unsigned char *data, int len)
     if (reportId == 0x01 && len >= 32) {
         offset = 30; // USB full report (report id + 3 bytes status at common offset 29)
     } else if (reportId == 0x11 && len >= 34) {
+        // Bluetooth reports end with a CRC32 (seed 0xA1) over the rest of the
+        // report. Clones occasionally emit corrupted reports; without this
+        // check a corrupted status byte can look like a huge battery jump.
+        if (len >= 8) {
+            const quint32 expected = quint32(data[len - 4])
+                | (quint32(data[len - 3]) << 8)
+                | (quint32(data[len - 2]) << 16)
+                | (quint32(data[len - 1]) << 24);
+            const char seed = static_cast<char>(0xA1); // PS_INPUT_CRC32_SEED
+            quint32 crc = crc32Le(0xFFFFFFFFu, &seed, 1);
+            crc = crc32Le(crc, reinterpret_cast<const char *>(data), len - 4);
+            if (~crc != expected) {
+                return;
+            }
+        }
         offset = 32; // Bluetooth full report (3 byte header + common offset 29)
     }
     if (offset < 0) {
