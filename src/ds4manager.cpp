@@ -24,6 +24,7 @@ namespace {
 
 const char s_domain[] = "plasma_applet_org.dan2.ds4control";
 
+// Translate the kernel power_supply status strings for the UI.
 QString batteryStatusLabel(const QString &status)
 {
     if (status == QLatin1String("Full")) {
@@ -38,12 +39,14 @@ QString batteryStatusLabel(const QString &status)
     return i18nd(s_domain, "Unknown");
 }
 
+// sysfs directories whose changes mean a controller was added or removed.
 const QStringList s_watchedDirs = {
     QStringLiteral("/sys/class/hidraw"),
     QStringLiteral("/sys/class/power_supply"),
     QStringLiteral("/sys/class/leds"),
 };
 
+// Sysfs attributes are plain text files; these helpers hide the QFile boilerplate.
 QString readText(const QString &path)
 {
     QFile f(path);
@@ -63,6 +66,7 @@ int readInt(const QString &path, bool *ok = nullptr)
     return value;
 }
 
+// KConfig group names cannot contain ':' or '/', so encode the device id.
 QString configGroupFor(const QString &id)
 {
     QString g = id;
@@ -72,6 +76,7 @@ QString configGroupFor(const QString &id)
 }
 
 // Linux kernel crc32_le() (reflected polynomial 0xEDB88320, no pre/post inversion).
+// Used for the DS4 Bluetooth report CRCs (input seed 0xA1, output seed 0xA2).
 quint32 crc32Le(quint32 crc, const char *data, int len)
 {
     static quint32 table[256];
@@ -97,6 +102,8 @@ quint32 crc32Le(quint32 crc, const char *data, int len)
 Ds4Manager::Ds4Manager(QObject *parent)
     : QAbstractListModel(parent)
 {
+    // inotify gives immediate hotplug events; the poll timer below also refreshes
+    // battery values and catches events inotify misses.
     m_watcher = new QFileSystemWatcher(this);
     for (const QString &dir : s_watchedDirs) {
         if (QDir(dir).exists()) {
@@ -144,6 +151,7 @@ int Ds4Manager::rowCount(const QModelIndex &parent) const
     return parent.isValid() ? 0 : m_devices.size();
 }
 
+// USB and Bluetooth are the only buses a DS4 uses.
 QString Ds4Manager::transportName(quint8 bus)
 {
     switch (bus) {
@@ -245,6 +253,8 @@ QVector<Ds4Manager::Device> Ds4Manager::scanDevices()
 
     QVector<Device> result;
 
+    // Every DS4 (real or clone) appears as a hidraw node; collect the ones that
+    // look like a controller and expose battery/lightbar data.
     const QDir hidrawClass(QStringLiteral("/sys/class/hidraw"));
     const QStringList entries = hidrawClass.entryList(
         QStringList() << QStringLiteral("hidraw*"),
@@ -285,6 +295,7 @@ QVector<Ds4Manager::Device> Ds4Manager::scanDevices()
             continue;
         }
 
+        // DRIVER is only present for bound devices; fall back to the sysfs symlink.
         QString driver = uevent.value(QStringLiteral("DRIVER"));
         if (driver.isEmpty()) {
             driver = QFileInfo(deviceDir + QStringLiteral("/driver")).symLinkTarget().section(QLatin1Char('/'), -1);
@@ -317,6 +328,8 @@ QVector<Ds4Manager::Device> Ds4Manager::scanDevices()
             }
         }
 
+        // Accept known Sony IDs, plus clones that hid-playstation bound and gave
+        // a battery and lightbar.
         const bool isKnownDs4 = (vid == 0x054C && ds4Products.contains(static_cast<quint16>(pid)));
         const bool isKernelDs4 = kernelDriver
             && !ps5Products.contains(static_cast<quint16>(pid))
@@ -348,6 +361,8 @@ QVector<Ds4Manager::Device> Ds4Manager::scanDevices()
             break;
         }
 
+        // HID_UNIQ holds the controller MAC for Bluetooth; the power_supply name
+        // is a fallback for devices that do not expose it.
         QString mac = uevent.value(QStringLiteral("HID_UNIQ")).toLower();
         if (mac.isEmpty() && !psName.isEmpty()) {
             mac = psName.mid(QStringLiteral("ps-controller-battery-").size());
@@ -368,6 +383,8 @@ QVector<Ds4Manager::Device> Ds4Manager::scanDevices()
 
 void Ds4Manager::rescan()
 {
+    // Reconcile the model with sysfs: drop vanished devices, update existing
+    // rows in place, insert new ones.
     for (const QString &dir : s_watchedDirs) {
         if (QDir(dir).exists() && !m_watcher->directories().contains(dir)) {
             m_watcher->addPath(dir);
@@ -404,6 +421,8 @@ void Ds4Manager::rescan()
             const bool hadKernelBattery = d.kernelBattery;
             const bool hidrawChanged = d.hidrawPath != s.hidrawPath || d.hidrawName != s.hidrawName;
             bool changed = false;
+            // Assign only when the value changed, so dataChanged is emitted once
+            // per real change.
             auto update = [&changed](auto &field, const auto &value) {
                 if (field != value) {
                     field = value;
@@ -449,7 +468,8 @@ void Ds4Manager::rescan()
             continue;
         }
 
-        // New device
+        // New device: load saved settings (or seed from the kernel LEDs) before
+        // exposing the row.
         Device nd = s;
         const bool hadConfig = loadConfig(nd);
         if (!hadConfig) {
@@ -489,6 +509,7 @@ void Ds4Manager::rescan()
     refreshBattery();
 }
 
+// Read the kernel power_supply values for every controller.
 void Ds4Manager::refreshBattery()
 {
     for (int i = 0; i < m_devices.size(); ++i) {
@@ -507,6 +528,7 @@ void Ds4Manager::refreshBattery()
     }
 }
 
+// No saved config: mirror the kernel's current LED state so the UI starts in sync.
 void Ds4Manager::initFromKernelLeds(Device &d)
 {
     bool okR = false, okG = false, okB = false;
@@ -524,6 +546,7 @@ void Ds4Manager::initFromKernelLeds(Device &d)
     d.brightness = 255;
 }
 
+// Per-controller settings live under [Devices][<id with ':' and '/'>].
 bool Ds4Manager::loadConfig(Device &d)
 {
     KSharedConfigPtr cfg = KSharedConfig::openConfig(QStringLiteral("ds4controlrc"));
@@ -542,6 +565,7 @@ bool Ds4Manager::loadConfig(Device &d)
     return true;
 }
 
+// Persist immediately: the controller can disconnect at any moment.
 void Ds4Manager::saveConfig(const Device &d) const
 {
     KSharedConfigPtr cfg = KSharedConfig::openConfig(QStringLiteral("ds4controlrc"));
@@ -554,20 +578,25 @@ void Ds4Manager::saveConfig(const Device &d) const
     cfg->syncNow();
 }
 
+// Re-apply the lightbar after delays: the pad may still be settling after
+// connect and ignore early writes.
 void Ds4Manager::reapplyLightbarLater(const QString &id, int delayMs, int remainingRetries)
 {
     QTimer::singleShot(delayMs, this, [this, id, remainingRetries]() {
         const int row = indexOfId(id);
+        // The device may have disappeared before the retry.
         if (row < 0) {
             return;
         }
         applyLightbar(row);
+        // Retry only when the write failed, e.g. the device was not ready yet.
         if (!m_devices.at(row).lastError.isEmpty() && remainingRetries > 0) {
             reapplyLightbarLater(id, 500, remainingRetries - 1);
         }
     });
 }
 
+// Scale the configured color by brightness and send it as an output report.
 void Ds4Manager::applyLightbar(int row)
 {
     if (row < 0 || row >= m_devices.size()) {
@@ -591,6 +620,7 @@ void Ds4Manager::applyLightbar(int row)
     }
     const QByteArray report = buildOutputReport(d.bus, r, g, b);
 
+    // One-shot fd: an output report is a single write.
     const QByteArray path = QFile::encodeName(d.hidrawPath);
     const int fd = ::open(path.constData(), O_RDWR | O_CLOEXEC);
     if (fd < 0) {
@@ -667,6 +697,7 @@ QByteArray Ds4Manager::buildOutputReport(quint8 bus, int red, int green, int blu
     return report;
 }
 
+// Each setter updates the row, persists it and re-writes the lightbar.
 void Ds4Manager::setLightbarColor(const QString &id, const QColor &color)
 {
     const int row = indexOfId(id);
@@ -711,11 +742,14 @@ void Ds4Manager::setMinimalOff(const QString &id, bool enabled)
     applyLightbar(row);
 }
 
+// Entry point for ds4ctl and QML to force a rescan.
 void Ds4Manager::refresh()
 {
     rescan();
 }
 
+// Clones the kernel driver did not handle have no power_supply, so read their
+// input reports directly.
 void Ds4Manager::openRaw(Device &d)
 {
     if (d.rawFd >= 0 || d.kernelBattery || d.hidrawPath.isEmpty()) {
@@ -734,6 +768,7 @@ void Ds4Manager::openRaw(Device &d)
             [this, id](QSocketDescriptor, QSocketNotifier::Type) { onRawReadable(id); });
 }
 
+// Stop watching before closing the fd.
 void Ds4Manager::closeRaw(Device &d, bool deferred)
 {
     if (d.rawNotifier) {
@@ -751,6 +786,7 @@ void Ds4Manager::closeRaw(Device &d, bool deferred)
     }
 }
 
+// Drain non-blocking reads; an error means the device is gone.
 void Ds4Manager::onRawReadable(const QString &id)
 {
     const int row = indexOfId(id);
@@ -777,6 +813,8 @@ void Ds4Manager::onRawReadable(const QString &id)
     }
 }
 
+// Decode battery bits from a raw DS4 input report. Offsets match the kernel:
+// USB 0x01 has status[0] at byte 30, Bluetooth 0x11 at byte 32.
 void Ds4Manager::parseRawReport(int row, const unsigned char *data, int len)
 {
     if (len < 1) {
@@ -808,6 +846,7 @@ void Ds4Manager::parseRawReport(int row, const unsigned char *data, int len)
         return;
     }
 
+    // Bit 4 is cable/charging; the low nibble is the controller's 4-bit level.
     const quint8 status0 = data[offset];
     const bool cable = (status0 & 0x10) != 0;
     const int level = status0 & 0x0F;
@@ -849,6 +888,7 @@ void Ds4Manager::parseRawReport(int row, const unsigned char *data, int len)
     }
 }
 
+// One-line description used by the applet tooltip.
 QString Ds4Manager::summaryText() const
 {
     if (m_devices.isEmpty()) {
@@ -874,6 +914,7 @@ QString Ds4Manager::summaryText() const
     return text;
 }
 
+// Update the row only when values changed, then emit transition notifications.
 void Ds4Manager::applyBatteryState(int row, int pct, const QString &status, bool charging, bool known)
 {
     if (row < 0 || row >= m_devices.size()) {
@@ -894,6 +935,7 @@ void Ds4Manager::applyBatteryState(int row, int pct, const QString &status, bool
     emit dataChanged(index(row), index(row),
                      {BatteryPercentRole, BatteryStatusRole, ChargingRole, BatteryKnownRole});
 
+    // No notifications for the initial scan or for unknown battery values.
     if (!m_initialScanDone || !wasKnown || !known) {
         return;
     }
@@ -915,12 +957,14 @@ void Ds4Manager::applyBatteryState(int row, int pct, const QString &status, bool
     }
 }
 
+// Let Plasma own popups, history and sounds via KNotification.
 void Ds4Manager::notify(const QString &eventId, const QString &title, const QString &text)
 {
     KNotification::event(eventId, title, text, QStringLiteral("input-gaming"),
                          KNotification::CloseOnTimeout, QStringLiteral("ds4control"));
 }
 
+// Test helper for the ds4ctl preview command; uses the first controller when available.
 void Ds4Manager::previewNotification(const QString &kind)
 {
     const QString name = m_devices.isEmpty() ? QStringLiteral("DualShock 4 v2") : m_devices.first().name;

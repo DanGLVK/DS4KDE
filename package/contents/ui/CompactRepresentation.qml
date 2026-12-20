@@ -25,6 +25,7 @@ Item {
         opacity: Ds4Manager.count > 0 ? 1.0 : 0.55
     }
 
+    // Battery bar for the first connected controller, drawn under the icon.
     Repeater {
         model: Ds4Manager
 

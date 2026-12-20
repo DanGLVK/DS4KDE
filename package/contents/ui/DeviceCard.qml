@@ -27,6 +27,8 @@ Rectangle {
     required property bool minimalOff
     required property string lastError
 
+    // Preview of what the lightbar will emit: the chosen color scaled by
+    // brightness, or black when disabled.
     readonly property real effectiveFactor: lightbarEnabled ? lightbarBrightness / 255.0 : 0.0
     readonly property color effectiveColor: Qt.rgba(
         lightbarColor.r * effectiveFactor,
@@ -237,6 +239,7 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing
 
+                    // Ring = selected color; filled center = effective brightness.
                     Item {
                         // Keep both circles on the same integer pixel grid so
                         // their centers do not drift apart at fractional sizes.
@@ -296,6 +299,7 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: Kirigami.Units.smallSpacing * 0.75
 
+                    // Preset swatches; the active color gets a highlighted border.
                     Flow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: implicitHeight

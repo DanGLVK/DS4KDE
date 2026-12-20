@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DOMAIN="plasma_applet_org.dan2.ds4control"
 
+# Compile every po/<lang>.po into the plasmoid's locale tree.
 shopt -s nullglob
 for po in "$ROOT"/po/*.po; do
     lang="$(basename "$po" .po)"

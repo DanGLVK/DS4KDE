@@ -4,6 +4,8 @@
 #include <QQmlEngine>
 #include <QtQml/qqmlextensionplugin.h>
 
+// QML extension plugin: exposes Ds4Manager as a singleton in the
+// org.dan2.ds4control import.
 class Ds4ControlPlugin : public QQmlExtensionPlugin
 {
     Q_OBJECT
@@ -12,6 +14,7 @@ class Ds4ControlPlugin : public QQmlExtensionPlugin
 public:
     void registerTypes(const char *uri) override
     {
+        // One manager instance per QML engine; QML accesses it as Ds4Manager.
         qmlRegisterSingletonType<Ds4Manager>(
             uri, 1, 0, "Ds4Manager",
             [](QQmlEngine *, QJSEngine *) -> QObject * { return new Ds4Manager(); });

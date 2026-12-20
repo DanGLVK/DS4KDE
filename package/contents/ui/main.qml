@@ -6,6 +6,9 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.dan2.ds4control 1.0
 
+// Applet entry point. Ds4Manager drives the tray icon, tooltip and both
+// representations; ActiveStatus keeps the applet visible while a controller
+// is connected and lets it go passive otherwise.
 PlasmoidItem {
     id: root
 

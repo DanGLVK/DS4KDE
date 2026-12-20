@@ -1,3 +1,6 @@
+// Small CLI around Ds4Manager for testing the applet without Plasma.
+// Commands: list (default), watch, color, brightness, enabled, minimaloff,
+// preview and selftest.
 #include "../src/ds4manager.h"
 
 #include <QColor>
@@ -11,6 +14,7 @@ int main(int argc, char **argv)
     const QStringList args = app.arguments();
     QTextStream out(stdout);
 
+    // Verify the output-report builders without touching a device.
     if (args.size() >= 2 && args[1] == QLatin1String("selftest")) {
         const QByteArray bt = Ds4Manager::buildOutputReport(5, 10, 20, 30);
         const QByteArray usb = Ds4Manager::buildOutputReport(3, 10, 20, 30);
@@ -21,6 +25,7 @@ int main(int argc, char **argv)
 
     Ds4Manager mgr;
 
+    // One line per connected controller, matching the model roles the applet uses.
     auto dump = [&]() {
         for (int i = 0; i < mgr.rowCount(); ++i) {
             const QModelIndex idx = mgr.index(i);
@@ -40,6 +45,7 @@ int main(int argc, char **argv)
         out.flush();
     };
 
+    // Let the initial rescan settle before running the requested command.
     QTimer::singleShot(500, &app, [&]() {
         if (args.size() >= 3 && args[1] == QLatin1String("preview")) {
             mgr.previewNotification(args[2]);
@@ -61,6 +67,7 @@ int main(int argc, char **argv)
         } else if (args.size() >= 4 && args[1] == QLatin1String("minimaloff")) {
             mgr.setMinimalOff(args[2], args[3] != QLatin1String("false") && args[3] != QLatin1String("0"));
         }
+        // Keep printing state every 2 s until interrupted.
         if (args.size() >= 2 && args[1] == QLatin1String("watch")) {
             QTimer *t = new QTimer(&app);
             QObject::connect(t, &QTimer::timeout, &app, [&]() {

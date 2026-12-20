@@ -8,6 +8,14 @@ class QFileSystemWatcher;
 class QSocketNotifier;
 class QTimer;
 
+/**
+ * List model of connected DualShock 4 controllers, exposed to QML as the
+ * Ds4Manager singleton.
+ *
+ * One row is created per controller hidraw node. Rows carry identity, battery
+ * and lightbar state; lightbar settings are persisted per controller in
+ * ~/.config/ds4controlrc and re-applied when a controller reconnects.
+ */
 class Ds4Manager : public QAbstractListModel
 {
     Q_OBJECT
@@ -15,6 +23,7 @@ class Ds4Manager : public QAbstractListModel
     Q_PROPERTY(QString summaryText READ summaryText NOTIFY summaryChanged)
 
 public:
+    // Roles exposed to QML; keep in sync with roleNames().
     enum Roles {
         IdRole = Qt::UserRole + 1,
         MacRole,
@@ -46,11 +55,14 @@ public:
     int count() const { return m_devices.size(); }
     QString summaryText() const;
 
+    // Lightbar setters update the model, persist to ds4controlrc and write the device.
     Q_INVOKABLE void setLightbarColor(const QString &id, const QColor &color);
     Q_INVOKABLE void setLightbarBrightness(const QString &id, int brightness);
     Q_INVOKABLE void setLightbarEnabled(const QString &id, bool enabled);
     Q_INVOKABLE void setMinimalOff(const QString &id, bool enabled);
+    // Replays a notification sound for testing without a battery transition.
     Q_INVOKABLE void previewNotification(const QString &kind);
+    // Forces an immediate sysfs rescan (usually runs every 2 s).
     Q_INVOKABLE void refresh();
 
     // Builds a DS4 output report (USB 0x05 / Bluetooth 0x11 + CRC32) for the given bus.
@@ -61,6 +73,7 @@ signals:
     void summaryChanged();
 
 private:
+    // Runtime state for one connected controller.
     struct Device {
         QString id;
         QString mac;
@@ -85,7 +98,7 @@ private:
         int brightness = 255;
         bool enabled = true;
         bool minimalOff = false;
-        int rawFd = -1;
+        int rawFd = -1; // input-report fallback when there is no kernel battery
         QSocketNotifier *rawNotifier = nullptr;
         bool rawBatteryValid = false;
         bool fullNotified = false;
@@ -109,6 +122,7 @@ private:
     void parseRawReport(int row, const unsigned char *data, int len);
     void applyBatteryState(int row, int pct, const QString &status, bool charging, bool known);
     void notify(const QString &eventId, const QString &title, const QString &text);
+    // Suppresses connect notifications for devices present at startup.
     bool m_initialScanDone = false;
 
     QVector<Device> m_devices;

@@ -20,6 +20,7 @@ PlasmaExtras.Representation {
     Layout.preferredHeight: Math.min(Kirigami.Units.gridUnit * 34,
                                      deviceList.contentHeight + Kirigami.Units.gridUnit * 4)
 
+    // One card per controller; the placeholder appears when the list is empty.
     PlasmaComponents3.ScrollView {
         anchors.fill: parent
         contentWidth: availableWidth
