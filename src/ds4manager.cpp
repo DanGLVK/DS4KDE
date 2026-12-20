@@ -6,7 +6,6 @@
 #include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QSocketNotifier>
-#include <QSoundEffect>
 #include <QTimer>
 #include <QUrl>
 
@@ -98,23 +97,6 @@ quint32 crc32Le(quint32 crc, const char *data, int len)
 Ds4Manager::Ds4Manager(QObject *parent)
     : QAbstractListModel(parent)
 {
-    m_chargingSound = new QSoundEffect(this);
-    m_chargingSound->setSource(QUrl(QStringLiteral("qrc:/org/dan2/ds4control/sounds/charging.wav")));
-    m_chargingSound->setVolume(0.85);
-    connect(m_chargingSound, &QSoundEffect::statusChanged, this, [this]() {
-        if (m_chargingSound->status() == QSoundEffect::Error) {
-            qWarning() << "ds4control: failed to load charging sound" << m_chargingSound->source();
-        }
-    });
-    m_fullyChargedSound = new QSoundEffect(this);
-    m_fullyChargedSound->setSource(QUrl(QStringLiteral("qrc:/org/dan2/ds4control/sounds/charged.wav")));
-    m_fullyChargedSound->setVolume(0.85);
-    connect(m_fullyChargedSound, &QSoundEffect::statusChanged, this, [this]() {
-        if (m_fullyChargedSound->status() == QSoundEffect::Error) {
-            qWarning() << "ds4control: failed to load charged sound" << m_fullyChargedSound->source();
-        }
-    });
-
     m_watcher = new QFileSystemWatcher(this);
     for (const QString &dir : s_watchedDirs) {
         if (QDir(dir).exists()) {
@@ -872,14 +854,12 @@ void Ds4Manager::applyBatteryState(int row, int pct, const QString &status, bool
         notify(QStringLiteral("ds4-charging"),
                i18nd(s_domain, "Controller charging"),
                i18nd(s_domain, "%1 is now charging (%2%)", d.name, pct));
-        playSound(m_chargingSound);
     }
     if (!charging && status == QLatin1String("Full") && oldStatus != QLatin1String("Full") && !d.fullNotified) {
         d.fullNotified = true;
         notify(QStringLiteral("ds4-full"),
                i18nd(s_domain, "Controller fully charged"),
                i18nd(s_domain, "%1 battery is full", d.name));
-        playSound(m_fullyChargedSound);
     }
     if (!charging && status != QLatin1String("Full")) {
         d.fullNotified = false;
@@ -892,21 +872,6 @@ void Ds4Manager::notify(const QString &eventId, const QString &title, const QStr
                          KNotification::CloseOnTimeout, QStringLiteral("ds4control"));
 }
 
-void Ds4Manager::playSound(QSoundEffect *sound)
-{
-    if (!sound) {
-        return;
-    }
-    if (sound->status() == QSoundEffect::Error) {
-        qWarning() << "ds4control: sound unavailable" << sound->source();
-        return;
-    }
-    qWarning() << "ds4control: playing sound" << sound->source() << "status" << sound->status()
-               << "loaded" << sound->isLoaded() << "muted" << sound->isMuted() << "volume" << sound->volume();
-    sound->stop();
-    sound->play();
-}
-
 void Ds4Manager::previewNotification(const QString &kind)
 {
     const QString name = m_devices.isEmpty() ? QStringLiteral("DualShock 4 v2") : m_devices.first().name;
@@ -915,11 +880,9 @@ void Ds4Manager::previewNotification(const QString &kind)
         notify(QStringLiteral("ds4-charging"),
                i18nd(s_domain, "Controller charging"),
                i18nd(s_domain, "%1 is now charging (%2%)", name, pct));
-        playSound(m_chargingSound);
     } else if (kind == QLatin1String("full") || kind == QLatin1String("charged")) {
         notify(QStringLiteral("ds4-full"),
                i18nd(s_domain, "Controller fully charged"),
                i18nd(s_domain, "%1 battery is full", name));
-        playSound(m_fullyChargedSound);
     }
 }

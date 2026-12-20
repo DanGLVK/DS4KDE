@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Qml Multimedia)
+find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Qml)
 find_package(ECM 6.0 REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH} ${CMAKE_MODULE_PATH})
 find_package(KF6 6.0 REQUIRED COMPONENTS CoreAddons Config I18n Notifications)
@@ -15,10 +15,9 @@ add_library(ds4controlplugin SHARED
     src/ds4manager.cpp
     src/ds4manager.h
     src/ds4plugin.cpp
-    resources.qrc
 )
 target_link_libraries(ds4controlplugin PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Multimedia
+    Qt6::Core Qt6::Gui Qt6::Qml
     KF6::CoreAddons KF6::ConfigCore KF6::I18n KF6::Notifications
 )
 set_target_properties(ds4controlplugin PROPERTIES
@@ -30,10 +29,9 @@ add_executable(ds4ctl
     tools/ds4ctl.cpp
     src/ds4manager.cpp
     src/ds4manager.h
-    resources.qrc
 )
 target_link_libraries(ds4ctl PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Multimedia
+    Qt6::Core Qt6::Gui
     KF6::CoreAddons KF6::ConfigCore KF6::I18n KF6::Notifications
 )
 set_target_properties(ds4ctl PROPERTIES

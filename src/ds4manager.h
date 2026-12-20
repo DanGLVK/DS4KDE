@@ -6,7 +6,6 @@
 
 class QFileSystemWatcher;
 class QSocketNotifier;
-class QSoundEffect;
 class QTimer;
 
 class Ds4Manager : public QAbstractListModel
@@ -109,10 +108,7 @@ private:
     void parseRawReport(int row, const unsigned char *data, int len);
     void applyBatteryState(int row, int pct, const QString &status, bool charging, bool known);
     void notify(const QString &eventId, const QString &title, const QString &text);
-    void playSound(QSoundEffect *sound);
     bool m_initialScanDone = false;
-    QSoundEffect *m_chargingSound = nullptr;
-    QSoundEffect *m_fullyChargedSound = nullptr;
 
     QVector<Device> m_devices;
     QFileSystemWatcher *m_watcher = nullptr;

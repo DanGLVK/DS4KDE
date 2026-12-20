@@ -15,9 +15,13 @@ pkexec sh -c "install -d '$QMLDIR' \
     && install -m 755 '$BUILD/qml/org/dan2/ds4control/libds4controlplugin.so' '$QMLDIR/libds4controlplugin.so' \
     && install -m 644 '$ROOT/qml/qmldir' '$QMLDIR/qmldir'"
 
-# Install the KNotification event definitions for the current user.
-NOTIFYRC_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/knotifications6"
+# Install the KNotification event definitions and notification sounds for the current user.
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}"
+NOTIFYRC_DIR="$DATA_DIR/knotifications6"
+SOUNDS_DIR="$DATA_DIR/sounds"
 install -Dm644 "$ROOT/ds4control.notifyrc" "$NOTIFYRC_DIR/ds4control.notifyrc"
+install -Dm644 "$ROOT/sounds/charging.wav" "$SOUNDS_DIR/ds4control-charging.wav"
+install -Dm644 "$ROOT/sounds/charged.wav" "$SOUNDS_DIR/ds4control-charged.wav"
 
 # Install or upgrade the plasmoid package for the current user.
 if kpackagetool6 --type Plasma/Applet --show org.dan2.ds4control >/dev/null 2>&1; then

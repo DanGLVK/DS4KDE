@@ -1,6 +1,0 @@
-<RCC>
-  <qresource prefix="/org/dan2/ds4control">
-    <file alias="sounds/charging.wav">sounds/charging.wav</file>
-    <file alias="sounds/charged.wav">sounds/charged.wav</file>
-  </qresource>
-</RCC>
