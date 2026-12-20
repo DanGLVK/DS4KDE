@@ -132,7 +132,7 @@ Ds4Manager::Ds4Manager(QObject *parent)
 
     m_pollTimer = new QTimer(this);
     m_pollTimer->setInterval(2000);
-    connect(m_pollTimer, &QTimer::timeout, this, &Ds4Manager::refreshBattery);
+    connect(m_pollTimer, &QTimer::timeout, this, &Ds4Manager::rescan);
     m_pollTimer->start();
 
     connect(this, &QAbstractItemModel::dataChanged, this, &Ds4Manager::summaryChanged);
@@ -420,29 +420,37 @@ void Ds4Manager::rescan()
         if (existing >= 0) {
             Device &d = m_devices[existing];
             const bool hadKernelBattery = d.kernelBattery;
-            d.name = s.name;
-            d.hidrawName = s.hidrawName;
-            d.hidrawPath = s.hidrawPath;
-            d.bus = s.bus;
-            d.kernelDriver = s.kernelDriver;
-            d.powerSupplyPath = s.powerSupplyPath;
-            d.kernelBattery = s.kernelBattery;
-            d.ledRedPath = s.ledRedPath;
-            d.ledGreenPath = s.ledGreenPath;
-            d.ledBluePath = s.ledBluePath;
-            d.ledGlobalPath = s.ledGlobalPath;
+            bool changed = false;
+            auto update = [&changed](auto &field, const auto &value) {
+                if (field != value) {
+                    field = value;
+                    changed = true;
+                }
+            };
+            update(d.name, s.name);
+            update(d.hidrawName, s.hidrawName);
+            update(d.hidrawPath, s.hidrawPath);
+            update(d.bus, s.bus);
+            update(d.kernelDriver, s.kernelDriver);
+            update(d.powerSupplyPath, s.powerSupplyPath);
+            update(d.kernelBattery, s.kernelBattery);
+            update(d.ledRedPath, s.ledRedPath);
+            update(d.ledGreenPath, s.ledGreenPath);
+            update(d.ledBluePath, s.ledBluePath);
+            update(d.ledGlobalPath, s.ledGlobalPath);
 
             if (d.kernelBattery) {
                 closeRaw(d, true);
                 d.rawBatteryValid = false;
-                refreshBattery();
             } else if (!hadKernelBattery && d.rawFd < 0) {
                 openRaw(d);
             }
             if (!d.kernelBattery && d.rawFd < 0) {
                 openRaw(d);
             }
-            emit dataChanged(index(existing), index(existing));
+            if (changed) {
+                emit dataChanged(index(existing), index(existing));
+            }
             continue;
         }
 
@@ -461,8 +469,6 @@ void Ds4Manager::rescan()
         const int row = m_devices.size() - 1;
         if (!m_devices[row].kernelBattery) {
             openRaw(m_devices[row]);
-        } else {
-            refreshBattery();
         }
         if (hadConfig) {
             applyLightbar(row);
@@ -477,6 +483,8 @@ void Ds4Manager::rescan()
                          added.bus == 5 ? QStringLiteral("Bluetooth") : QStringLiteral("USB")));
         }
     }
+
+    refreshBattery();
 }
 
 void Ds4Manager::refreshBattery()
@@ -690,7 +698,6 @@ void Ds4Manager::setMinimalOff(const QString &id, bool enabled)
 void Ds4Manager::refresh()
 {
     rescan();
-    refreshBattery();
 }
 
 void Ds4Manager::openRaw(Device &d)
