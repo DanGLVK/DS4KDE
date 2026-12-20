@@ -238,7 +238,9 @@ Rectangle {
                     spacing: Kirigami.Units.smallSpacing
 
                     Item {
-                        implicitWidth: Kirigami.Units.gridUnit * 1.5
+                        // Keep both circles on the same integer pixel grid so
+                        // their centers do not drift apart at fractional sizes.
+                        implicitWidth: Math.round(Kirigami.Units.gridUnit * 1.5 / 2) * 2
                         implicitHeight: implicitWidth
 
                         Rectangle {
@@ -254,7 +256,7 @@ Rectangle {
 
                         Rectangle {
                             anchors.centerIn: parent
-                            width: parent.width * 0.62
+                            width: Math.round(parent.width * 0.62 / 2) * 2
                             height: width
                             radius: width / 2
                             color: card.lightbarEnabled ? card.effectiveColor : "transparent"
