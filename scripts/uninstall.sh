@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 dan2
+# SPDX-License-Identifier: GPL-2.0-or-later
 set -euo pipefail
 
 kpackagetool6 --type Plasma/Applet --remove org.dan2.ds4control 2>/dev/null || true

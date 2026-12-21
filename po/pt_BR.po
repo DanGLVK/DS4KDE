@@ -1,4 +1,6 @@
 # Portuguese (Brazil) translation for org.dan2.ds4control
+# SPDX-FileCopyrightText: 2026 dan2
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 dan2
 # This file is distributed under the same license as the ds4-plasmoid package.
 #

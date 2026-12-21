@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 dan2
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 pragma ComponentBehavior: Bound
 
 import QtQuick

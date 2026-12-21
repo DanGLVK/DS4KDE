@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 dan2
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Small CLI around Ds4Manager for testing the applet without Plasma.
 // Commands: list (default), watch, color, brightness, enabled, minimaloff,
 // preview and selftest.
