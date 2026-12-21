@@ -46,13 +46,52 @@ Source: <https://github.com/DanGLVK/DS4KDE> — report bugs at
   that). Test charging/charged with `ds4ctl preview charging` /
   `ds4ctl preview full`. The applet tooltip also shows a live summary.
 
-## Clone lightbar workaround
+## Clone workarounds
 
-Some cheap DualShock 4 clones treat an all-zero RGB command as "reset" and jump
-to maximum brightness instead of turning off. Enable **Clone: stay dim instead
-of off** in the controller card (persisted per controller as `minimalOff=true`
-in `~/.config/ds4controlrc`); the applet then emits RGB `(0,0,1)`, which those
-firmwares render as an almost-dark glow. CLI: `ds4ctl minimaloff <id> true`.
+Cheap DualShock 4 clones report Sony IDs but deviate from the real hardware in
+several ways. The applet handles these quirks so clones remain usable:
+
+- **Stay dim instead of off** — some clones treat RGB `(0,0,0)` as "reset to
+  defaults" and jump to full brightness. Enable **Clone: stay dim instead of
+  off** in the controller card (persisted as `minimalOff=true` in
+  `~/.config/ds4controlrc`); the applet then sends RGB `(0,0,1)`, which those
+  firmwares render as an almost-dark glow. CLI: `ds4ctl minimaloff <id> true`.
+  With the option disabled, turning the lightbar off sends a real `(0,0,0)`.
+- **Bluetooth poll interval (`hw_control`)** — clone output reports must keep
+  the `0xC4` control byte (`HWCTL_HID | HWCTL_CRC32` plus the 4 ms poll
+  interval). Sending zero there makes some clones fall back to 10-byte
+  minimal `0x01` input reports, which carry no battery data and leave the
+  battery reading frozen.
+- **Inferred full charge** — some clones stay at "100% charging" forever and
+  never send the full-charge code. After 10 minutes at 100% while charging the
+  applet promotes the state to **Full** (and shows Full at 100% while
+  discharging). The gauge is a coarse 4-bit level, so percentages move in
+  roughly 10% steps.
+- **Raw HID fallback** — clones not bound to `hid-playstation` have no
+  `power_supply` battery node; the applet reads battery bits directly from
+  their raw input reports instead.
+- **Corrupt Bluetooth report filtering** — clone Bluetooth input reports are
+  CRC32-checked (seed `0xA1`) before decoding, so corrupted status bytes do not
+  cause bogus battery jumps.
+- **Lightbar re-apply on reconnect** — clones may ignore writes sent while
+  still settling or overwrite them during initialisation. The applet re-applies
+  the saved lightbar state on connect and retries with short delays if a write
+  fails.
+- **Kernel-bound clone discovery** — in addition to Sony USB/Bluetooth IDs, a
+  controller bound by `hid-playstation` that exposes a battery and lightbar
+  LEDs is accepted even if its IDs differ from a retail DualShock 4.
+
+Host-side Bluetooth note: if a clone connects but then stalls or drops input
+reports, disabling Bluetooth ERTM often helps. Create
+`/etc/modprobe.d/bluetooth-ertm.conf` containing:
+
+```
+options bluetooth disable_ertm=1
+```
+
+Then reload Bluetooth or reboot. This is a system-level workaround, not
+installed by the applet; some clones may still require a retry on the first
+connection attempt.
 
 ## Architecture
 
