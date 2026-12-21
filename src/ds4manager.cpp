@@ -7,7 +7,9 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
+#include <QSaveFile>
 #include <QSocketNotifier>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
 
@@ -25,6 +27,37 @@
 namespace {
 
 const char s_domain[] = "plasma_applet_org.dan2.ds4control";
+
+// KNotification reads its event/sound definitions from the user's
+// knotifications6 directory. Keep the file inside the plugin and install it
+// on startup so store/KPackage installs do not need a separate install step.
+void ensureNotifyrcInstalled()
+{
+    QFile source(QStringLiteral(":/org/dan2/ds4control/ds4control.notifyrc"));
+    if (!source.open(QIODevice::ReadOnly)) {
+        qWarning() << "Missing embedded notification configuration" << source.fileName();
+        return;
+    }
+    const QByteArray contents = source.readAll();
+
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+        + QStringLiteral("/knotifications6");
+    const QString dest = dir + QStringLiteral("/ds4control.notifyrc");
+
+    QFile existing(dest);
+    if (existing.open(QIODevice::ReadOnly) && existing.readAll() == contents) {
+        return;
+    }
+
+    if (!QDir().mkpath(dir)) {
+        qWarning() << "Failed to create notification configuration directory" << dir;
+        return;
+    }
+    QSaveFile out(dest);
+    if (!out.open(QIODevice::WriteOnly) || out.write(contents) != contents.size() || !out.commit()) {
+        qWarning() << "Failed to install notification configuration" << dest << out.errorString();
+    }
+}
 
 // Translate the kernel power_supply status strings for the UI.
 QString batteryStatusLabel(const QString &status)
@@ -108,6 +141,8 @@ quint32 crc32Le(quint32 crc, const char *data, int len)
 Ds4Manager::Ds4Manager(QObject *parent)
     : QAbstractListModel(parent)
 {
+    ensureNotifyrcInstalled();
+
     // inotify gives immediate hotplug events; the poll timer below also refreshes
     // battery values and catches events inotify misses.
     m_watcher = new QFileSystemWatcher(this);

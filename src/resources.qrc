@@ -1,0 +1,8 @@
+<!DOCTYPE RCC>
+<!-- SPDX-FileCopyrightText: 2026 dan2 -->
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<RCC version="1.0">
+    <qresource prefix="/org/dan2/ds4control">
+        <file alias="ds4control.notifyrc">../ds4control.notifyrc</file>
+    </qresource>
+</RCC>

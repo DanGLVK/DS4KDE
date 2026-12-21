@@ -36,7 +36,9 @@ Source: <https://github.com/DanGLVK/DS4KDE> — report bugs at
 - **KDE notifications & sounds** — connection, disconnection, charging started
   and fully charged events are sent through `KNotification`, so they appear in
   Plasma's notification popup and history. Event definitions live in
-  `ds4control.notifyrc` (installed to `~/.local/share/knotifications6/`).
+  `ds4control.notifyrc`; the plugin embeds it and writes it automatically to
+  `~/.local/share/knotifications6/ds4control.notifyrc` on startup (so it also
+  works when installed through Get New Widgets).
   Notification audio is **not bundled**: supply your own sound files named
   `~/.local/share/sounds/ds4control-connected.wav`,
   `~/.local/share/sounds/ds4control-charging.wav` and
@@ -104,6 +106,10 @@ connection attempt.
 | `tools/ds4ctl.cpp` | Small CLI for inspecting/controlling controllers without the desktop shell |
 
 ## Build and install
+
+From Plasma, the widget can be installed through *Add Widgets… → Get New
+Widgets → Download New Plasma Widgets* (search for **DS4 Battery & Lightbar**).
+To build from source or install the local checkout:
 
 ```bash
 git clone https://github.com/DanGLVK/DS4KDE.git

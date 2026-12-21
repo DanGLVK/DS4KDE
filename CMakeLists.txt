@@ -18,6 +18,7 @@ add_library(ds4controlplugin SHARED
     src/ds4manager.cpp
     src/ds4manager.h
     src/ds4plugin.cpp
+    src/resources.qrc
 )
 target_link_libraries(ds4controlplugin PRIVATE
     Qt6::Core Qt6::Gui Qt6::Qml
@@ -33,6 +34,7 @@ add_executable(ds4ctl
     tools/ds4ctl.cpp
     src/ds4manager.cpp
     src/ds4manager.h
+    src/resources.qrc
 )
 target_link_libraries(ds4ctl PRIVATE
     Qt6::Core Qt6::Gui
