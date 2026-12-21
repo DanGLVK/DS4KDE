@@ -29,19 +29,19 @@ A Plasma 6 applet to monitor and control Sony DualShock 4 controllers
   icon draws a battery bar under the gamepad icon and pulses while charging.
 - **Translations** — English source strings plus Brazilian Portuguese
   (`po/pt_BR.po`, compiled by `scripts/translate.sh` into
-  `package/contents/locale/pt_BR/LC_MESSAGES/plasma_applet_org.dan2.ds4control.mo`).\n- **KDE notifications & sounds** — connection, disconnection, charging started
+  `package/contents/locale/pt_BR/LC_MESSAGES/plasma_applet_org.dan2.ds4control.mo`).
+- **KDE notifications & sounds** — connection, disconnection, charging started
   and fully charged events are sent through `KNotification`, so they appear in
-  Plasma's notification popup and history. Connected, charging and fully-charged
-  events play custom chimes through KDE's own notification audio (libcanberra):
-  `sounds/connected.wav` (derived from "bose connecting sound" by Skardale,
-  Freesound #624736, CC0), `sounds/charging.wav`, and `sounds/charged.wav`.
-  Event definitions live in `ds4control.notifyrc` (installed to
-  `~/.local/share/knotifications6/`); the WAVs are installed to
-  `~/.local/share/sounds/ds4control-*.wav` so they can also be picked in
-  System Settings → Notifications. No low-battery notification is emitted
-  (Plasma's own power management handles that). Test charging/charged with
-  `ds4ctl preview charging` / `ds4ctl preview full`. The applet tooltip also
-  shows a live summary.
+  Plasma's notification popup and history. Event definitions live in
+  `ds4control.notifyrc` (installed to `~/.local/share/knotifications6/`).
+  Notification audio is **not bundled**: supply your own sound files named
+  `~/.local/share/sounds/ds4control-connected.wav`,
+  `~/.local/share/sounds/ds4control-charging.wav` and
+  `~/.local/share/sounds/ds4control-charged.wav` (or pick other sounds in
+  System Settings → Notifications). Without those files the events stay silent.
+  No low-battery notification is emitted (Plasma's own power management handles
+  that). Test charging/charged with `ds4ctl preview charging` /
+  `ds4ctl preview full`. The applet tooltip also shows a live summary.
 
 ## Clone lightbar workaround
 
@@ -94,5 +94,4 @@ CLI usage:
 ## License
 
 GPL-2.0-or-later — see [LICENSE](LICENSE). Source files carry SPDX
-identifiers; the bundled notification sounds keep their original source
-terms (see the features section above).
+identifiers.

@@ -17,14 +17,18 @@ pkexec sh -c "install -d '$QMLDIR' \
     && install -m 755 '$BUILD/qml/org/dan2/ds4control/libds4controlplugin.so' '$QMLDIR/libds4controlplugin.so' \
     && install -m 644 '$ROOT/qml/qmldir' '$QMLDIR/qmldir'"
 
-# Install the KNotification event definitions and notification sounds for the current user.
+# Install the KNotification event definitions for the current user.
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}"
 NOTIFYRC_DIR="$DATA_DIR/knotifications6"
 SOUNDS_DIR="$DATA_DIR/sounds"
 install -Dm644 "$ROOT/ds4control.notifyrc" "$NOTIFYRC_DIR/ds4control.notifyrc"
-install -Dm644 "$ROOT/sounds/connected.wav" "$SOUNDS_DIR/ds4control-connected.wav"
-install -Dm644 "$ROOT/sounds/charging.wav" "$SOUNDS_DIR/ds4control-charging.wav"
-install -Dm644 "$ROOT/sounds/charged.wav" "$SOUNDS_DIR/ds4control-charged.wav"
+
+# Notification sounds are not bundled; remind about any missing user-supplied WAVs.
+for wav in ds4control-connected.wav ds4control-charging.wav ds4control-charged.wav; do
+    if [ ! -f "$SOUNDS_DIR/$wav" ]; then
+        echo "Note: $SOUNDS_DIR/$wav not found; that notification will stay silent until you supply it."
+    fi
+done
 
 # Install or upgrade the plasmoid package for the current user.
 if kpackagetool6 --type Plasma/Applet --show org.dan2.ds4control >/dev/null 2>&1; then
