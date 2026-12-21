@@ -18,6 +18,24 @@ PlasmaExtras.Representation {
 
     collapseMarginsHint: true
 
+    // Keep keyboard focus inside the popup. Otherwise an unhandled arrow key
+    // can be picked up by the panel/system tray, moving focus to a neighboring
+    // item and repositioning the open popup (partly offscreen near a screen
+    // edge). Controls that use arrow keys, such as the brightness slider,
+    // keep handling them before they bubble up here.
+    focus: true
+
+    Keys.onPressed: (event) => {
+        switch (event.key) {
+        case Qt.Key_Left:
+        case Qt.Key_Right:
+        case Qt.Key_Up:
+        case Qt.Key_Down:
+            event.accepted = true
+            break
+        }
+    }
+
     readonly property real listMargin: Kirigami.Units.largeSpacing
     readonly property real listSpacing: Kirigami.Units.largeSpacing
     property real singleCardNaturalHeight: 0
