@@ -7,15 +7,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD="$ROOT/build"
 
 "$ROOT/scripts/build.sh"
-"$ROOT/scripts/translate.sh"
 
-QMLDIR="/usr/lib64/qt6/qml/org/dan2/ds4control"
-
-# The QML plugin must live in a directory Qt searches for imports. System-wide
-# installation needs root; the sudo prompt is provided by pkexec (polkit agent).
-pkexec sh -c "install -d '$QMLDIR' \
-    && install -m 755 '$BUILD/qml/org/dan2/ds4control/libds4controlplugin.so' '$QMLDIR/libds4controlplugin.so' \
-    && install -m 644 '$ROOT/qml/qmldir' '$QMLDIR/qmldir'"
+# The built plugin is bundled inside "$BUILD/package", so installing the widget
+# needs no root privileges or system-wide QML files.
+PACKAGE="$BUILD/package"
 
 # Install the KNotification event definitions for the current user.
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -30,11 +25,11 @@ for wav in ds4control-connected.wav ds4control-charging.wav ds4control-charged.w
     fi
 done
 
-# Install or upgrade the plasmoid package for the current user.
+# Install or upgrade the self-contained plasmoid package for the current user.
 if kpackagetool6 --type Plasma/Applet --show org.dan2.ds4control >/dev/null 2>&1; then
-    kpackagetool6 --type Plasma/Applet --upgrade "$ROOT/package"
+    kpackagetool6 --type Plasma/Applet --upgrade "$PACKAGE"
 else
-    kpackagetool6 --type Plasma/Applet --install "$ROOT/package"
+    kpackagetool6 --type Plasma/Applet --install "$PACKAGE"
 fi
 
 echo "Installed. Preview with: plasmoidviewer -a org.dan2.ds4control"

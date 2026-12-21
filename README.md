@@ -99,6 +99,7 @@ connection attempt.
 |---|---|
 | `src/ds4manager.{h,cpp}` | `QAbstractListModel` singleton `Ds4Manager`: sysfs discovery, battery polling, raw HID fallback, hidraw output reports, KConfig persistence |
 | `src/ds4plugin.cpp` | QML extension plugin registering `Ds4Manager` under `org.dan2.ds4control 1.0` |
+| `qml/qmldir` | QML plugin descriptor, bundled into the package at `contents/plugin/` |
 | `package/` | Plasma applet package (`main.qml`, compact/full representations, device card) |
 | `tools/ds4ctl.cpp` | Small CLI for inspecting/controlling controllers without the desktop shell |
 
@@ -107,9 +108,26 @@ connection attempt.
 ```bash
 git clone https://github.com/DanGLVK/DS4KDE.git
 cd DS4KDE
-./scripts/build.sh        # configure + build into build/
-./scripts/install.sh      # installs QML plugin (pkexec) and user plasmoid
+./scripts/build.sh        # configure + build; stages build/package and .plasmoid archive
+./scripts/install.sh      # installs the self-contained user plasmoid (no root)
 ```
+
+`scripts/build.sh` compiles the QML plugin and places it inside the widget
+package at `contents/plugin/`, so `kpackagetool6` and Get New Widgets install
+everything under the user's Plasma data directory without system-wide files or
+root privileges. The same run produces
+`build/org.dan2.ds4control-0.1.0.plasmoid` for manual installation or store
+submission:
+
+```bash
+kpackagetool6 --type Plasma/Applet --install build/org.dan2.ds4control-0.1.0.plasmoid
+```
+
+The plugin is a compiled native library. A prebuilt package is therefore tied
+to the target system's CPU architecture and compatible Qt 6/KF6 ABI; rebuild it
+on distributions whose Qt/KF6 versions differ substantially from the build
+host. Installing the package does not grant root: the applet runs as the
+logged-in user and uses the normal `uaccess` permissions for `/dev/hidraw*`.
 
 Then add the **DS4 Battery & Lightbar** applet from *Add Widgets…*, or preview it with:
 
@@ -134,6 +152,12 @@ CLI usage:
 ```bash
 ./scripts/uninstall.sh
 ```
+
+This removes the user widget, settings and notification event definitions; it
+leaves user-supplied notification WAVs untouched. If an older version of this
+project was installed system-wide under
+`/usr/lib64/qt6/qml/org/dan2/ds4control`, that stale copy is no longer used by
+the package and can be removed separately with administrator rights.
 
 ## License
 

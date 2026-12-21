@@ -7,7 +7,8 @@ import QtQuick
 import QtQuick.Layouts
 
 import org.kde.kirigami as Kirigami
-import org.dan2.ds4control
+// Load the plugin bundled under contents/plugin.
+import "../plugin"
 
 Item {
     id: compact

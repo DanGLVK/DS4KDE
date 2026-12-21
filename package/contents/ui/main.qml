@@ -7,7 +7,8 @@ import QtQuick
 
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
-import org.dan2.ds4control
+// Load the plugin bundled under contents/plugin.
+import "../plugin"
 
 // Applet entry point. Ds4Manager drives the tray icon, tooltip and both
 // representations; ActiveStatus keeps the applet visible while a controller

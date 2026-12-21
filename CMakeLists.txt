@@ -13,7 +13,7 @@ find_package(ECM 6.0 REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH} ${CMAKE_MODULE_PATH})
 find_package(KF6 6.0 REQUIRED COMPONENTS CoreAddons Config I18n Notifications)
 
-# QML plugin loaded by Plasma's applet process.
+# QML plugin loaded from the applet package itself (contents/plugin).
 add_library(ds4controlplugin SHARED
     src/ds4manager.cpp
     src/ds4manager.h
@@ -40,4 +40,26 @@ target_link_libraries(ds4ctl PRIVATE
 )
 set_target_properties(ds4ctl PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+)
+
+# Assemble the complete, self-contained widget package. The plugin lives inside
+# the package so Get New Widgets / kpackagetool can install it without root.
+add_custom_target(stage_package ALL
+    COMMAND "${CMAKE_COMMAND}" -E remove_directory "${CMAKE_BINARY_DIR}/package"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_SOURCE_DIR}/package" "${CMAKE_BINARY_DIR}/package"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_BINARY_DIR}/package/contents/plugin"
+    COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:ds4controlplugin>" "${CMAKE_BINARY_DIR}/package/contents/plugin/libds4controlplugin.so"
+    COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_SOURCE_DIR}/qml/qmldir" "${CMAKE_BINARY_DIR}/package/contents/plugin/qmldir"
+    DEPENDS ds4controlplugin
+    COMMENT "Staging self-contained applet package in build/package"
+    VERBATIM
+)
+
+# Zip archive for manual distribution / KDE Store submission.
+add_custom_target(plasmoid_archive ALL
+    COMMAND "${CMAKE_COMMAND}" -E tar cf "${CMAKE_BINARY_DIR}/org.dan2.ds4control-${PROJECT_VERSION}.plasmoid" --format=zip -- .
+    WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/package"
+    DEPENDS stage_package
+    COMMENT "Packing org.dan2.ds4control-${PROJECT_VERSION}.plasmoid"
+    VERBATIM
 )
