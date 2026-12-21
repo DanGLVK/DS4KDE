@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.extras as PlasmaExtras
-import org.dan2.ds4control 1.0
+import org.dan2.ds4control
 
 PlasmaExtras.Representation {
     id: root

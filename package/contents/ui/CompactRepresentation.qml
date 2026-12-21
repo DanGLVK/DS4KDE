@@ -4,7 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 
 import org.kde.kirigami as Kirigami
-import org.dan2.ds4control 1.0
+import org.dan2.ds4control
 
 Item {
     id: compact
