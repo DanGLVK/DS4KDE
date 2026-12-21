@@ -2,6 +2,7 @@
 
 #include <QAbstractListModel>
 #include <QColor>
+#include <QElapsedTimer>
 #include <QVector>
 
 class QFileSystemWatcher;
@@ -101,6 +102,8 @@ private:
         int rawFd = -1; // input-report fallback when there is no kernel battery
         QSocketNotifier *rawNotifier = nullptr;
         bool rawBatteryValid = false;
+        QElapsedTimer fullTimer; // time spent at 100% while charging
+        bool inferredFull = false;
         bool fullNotified = false;
         QString lastError;
     };
@@ -121,6 +124,7 @@ private:
     void onRawReadable(const QString &id);
     void parseRawReport(int row, const unsigned char *data, int len);
     void applyBatteryState(int row, int pct, const QString &status, bool charging, bool known);
+    void updateInferredFull(int row);
     void notify(const QString &eventId, const QString &title, const QString &text);
     // Suppresses connect notifications for devices present at startup.
     bool m_initialScanDone = false;

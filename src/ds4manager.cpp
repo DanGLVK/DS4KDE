@@ -39,6 +39,10 @@ QString batteryStatusLabel(const QString &status)
     return i18nd(s_domain, "Unknown");
 }
 
+// Some clones stay at "100% charging" forever and never send the "full" code.
+// After this long at 100%, treat the battery as full for display/notification.
+constexpr qint64 s_inferredFullDelayMs = 10 * 60 * 1000;
+
 // sysfs directories whose changes mean a controller was added or removed.
 const QStringList s_watchedDirs = {
     QStringLiteral("/sys/class/hidraw"),
@@ -188,9 +192,9 @@ QVariant Ds4Manager::data(const QModelIndex &index, int role) const
     case BatteryPercentRole:
         return d.batteryPercent;
     case BatteryStatusRole:
-        return d.batteryStatus;
+        return d.inferredFull ? QStringLiteral("Full") : d.batteryStatus;
     case ChargingRole:
-        return d.charging;
+        return d.inferredFull ? false : d.charging;
     case BatteryKnownRole:
         return d.batteryKnown;
     case KernelDriverRole:
@@ -507,6 +511,11 @@ void Ds4Manager::rescan()
     }
 
     refreshBattery();
+
+    // Clones may never report the full code; promote a sustained 100% charge.
+    for (int i = 0; i < m_devices.size(); ++i) {
+        updateInferredFull(i);
+    }
 }
 
 // Read the kernel power_supply values for every controller.
@@ -899,7 +908,9 @@ QString Ds4Manager::summaryText() const
     parts << d.name;
     if (d.batteryKnown) {
         parts << QStringLiteral("%1%").arg(d.batteryPercent);
-        if (d.charging) {
+        if (d.inferredFull) {
+            parts << batteryStatusLabel(QStringLiteral("Full"));
+        } else if (d.charging) {
             parts << i18nd(s_domain, "Charging");
         } else if (!d.batteryStatus.isEmpty() && d.batteryStatus != QLatin1String("Unknown")) {
             parts << batteryStatusLabel(d.batteryStatus);
@@ -912,6 +923,44 @@ QString Ds4Manager::summaryText() const
         text += QStringLiteral(" (+%1)").arg(m_devices.size() - 1);
     }
     return text;
+}
+
+// Promote a stable 100% charging state to "Full" when the controller never
+// sends the full code itself. Runs on every rescan, so it also covers raw
+// fallback devices whose report values do not change.
+void Ds4Manager::updateInferredFull(int row)
+{
+    if (row < 0 || row >= m_devices.size()) {
+        return;
+    }
+    Device &d = m_devices[row];
+    const bool candidate = d.batteryKnown && d.charging && d.batteryPercent >= 100;
+
+    if (!candidate) {
+        d.fullTimer.invalidate();
+        if (d.inferredFull) {
+            d.inferredFull = false;
+            emit dataChanged(index(row), index(row), {BatteryStatusRole, ChargingRole});
+        }
+        return;
+    }
+
+    if (!d.fullTimer.isValid()) {
+        d.fullTimer.start();
+        return;
+    }
+    if (d.inferredFull || d.fullTimer.elapsed() < s_inferredFullDelayMs) {
+        return;
+    }
+
+    d.inferredFull = true;
+    emit dataChanged(index(row), index(row), {BatteryStatusRole, ChargingRole});
+    if (m_initialScanDone && !d.fullNotified) {
+        d.fullNotified = true;
+        notify(QStringLiteral("ds4-full"),
+               i18nd(s_domain, "Controller fully charged"),
+               i18nd(s_domain, "%1 battery is full", d.name));
+    }
 }
 
 // Update the row only when values changed, then emit transition notifications.
