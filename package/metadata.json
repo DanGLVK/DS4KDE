@@ -15,7 +15,9 @@
     "License": "GPL-2.0-or-later",
     "Name": "DS4 Battery & Lightbar",
     "Name[pt_BR]": "DS4 Bateria e Barra de Luz",
-    "Version": "0.1.0"
+    "Version": "0.1.0",
+    "Website": "https://github.com/DanGLVK/DS4KDE",
+    "BugReportUrl": "https://github.com/DanGLVK/DS4KDE/issues"
   },
   "X-Plasma-API-Minimum-Version": "6.0",
   "X-Plasma-NotificationArea": "true",

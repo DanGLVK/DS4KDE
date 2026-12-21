@@ -3,6 +3,9 @@
 A Plasma 6 applet to monitor and control Sony DualShock 4 controllers
 (including clones that report Sony USB/Bluetooth IDs).
 
+Source: <https://github.com/DanGLVK/DS4KDE> — report bugs at
+<https://github.com/DanGLVK/DS4KDE/issues>.
+
 ## Features
 
 - **Battery level and charging state** — read from the kernel
@@ -63,6 +66,8 @@ firmwares render as an almost-dark glow. CLI: `ds4ctl minimaloff <id> true`.
 ## Build and install
 
 ```bash
+git clone https://github.com/DanGLVK/DS4KDE.git
+cd DS4KDE
 ./scripts/build.sh        # configure + build into build/
 ./scripts/install.sh      # installs QML plugin (pkexec) and user plasmoid
 ```
