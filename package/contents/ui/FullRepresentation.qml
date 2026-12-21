@@ -72,15 +72,67 @@ PlasmaExtras.Representation {
                 }
             }
 
-            PlasmaExtras.PlaceholderMessage {
-                anchors.centerIn: parent
-                width: Math.max(0, deviceList.width - Kirigami.Units.gridUnit * 4)
+            // Scale the empty-state content to the viewport so the icon and
+            // wrapped message never get clipped in a short popup.
+            Item {
+                id: emptyState
+                anchors.fill: parent
                 visible: deviceList.count === 0
-                iconName: "input-gaming"
-                text: i18n("No DualShock 4 connected")
-                explanation: root.height >= Kirigami.Units.gridUnit * 9
-                    ? i18n("Connect a DualShock 4 over Bluetooth or USB.")
-                    : ""
+
+                readonly property real sideMargin: Math.round(Kirigami.Units.gridUnit * 1.25)
+                readonly property real contentSpacing: Kirigami.Units.smallSpacing * 1.5
+                readonly property real textGap: Kirigami.Units.smallSpacing
+                readonly property real availableWidth: Math.max(0, width - sideMargin * 2)
+                readonly property real availableHeight: Math.max(0, height - root.listMargin * 2)
+                readonly property real preferredIconSize: Math.round(Math.max(
+                    Kirigami.Units.iconSizes.small,
+                    Math.min(Kirigami.Units.iconSizes.huge,
+                             availableHeight * 0.38,
+                             availableWidth * 0.24)))
+                readonly property bool showExplanation: availableHeight
+                    >= heading.implicitHeight + textGap + explanationText.implicitHeight
+                readonly property real textHeight: heading.implicitHeight
+                    + (showExplanation ? textGap + explanationText.implicitHeight : 0)
+                readonly property bool showIcon: availableHeight
+                    >= textHeight + contentSpacing + preferredIconSize
+
+                ColumnLayout {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: emptyState.availableWidth
+                    spacing: emptyState.contentSpacing
+
+                    Kirigami.Icon {
+                        visible: emptyState.showIcon
+                        source: "input-gaming"
+                        opacity: 0.75
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.preferredWidth: emptyState.preferredIconSize
+                        Layout.preferredHeight: emptyState.preferredIconSize
+                    }
+
+                    Kirigami.Heading {
+                        id: heading
+                        Layout.fillWidth: true
+                        text: i18n("No DualShock 4 connected")
+                        type: Kirigami.Heading.Primary
+                        opacity: 0.75
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                    }
+
+                    PlasmaComponents3.Label {
+                        id: explanationText
+                        visible: emptyState.showExplanation
+                        Layout.fillWidth: true
+                        Layout.topMargin: emptyState.showExplanation
+                            ? -emptyState.contentSpacing + emptyState.textGap : 0
+                        text: i18n("Connect a DualShock 4 over Bluetooth or USB.")
+                        opacity: 0.75
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                    }
+                }
             }
         }
     }
