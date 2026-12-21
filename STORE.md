@@ -70,3 +70,9 @@ License: GPL-2.0-or-later
 - Clone workarounds for dim-off behavior, Bluetooth poll interval, inferred full charge, raw HID fallback and corrupted reports.
 - KDE notifications for connection, disconnection and charging events.
 - English and Brazilian Portuguese translations.
+
+## Screenshot files
+
+- `assets/screenshots/01-full.png` — full controller card with all lightbar controls (1000×410).
+- `assets/screenshots/02-adaptive.png` — smaller popup with secondary controls collapsed (1000×322).
+- `assets/screenshots/03-tiny.png` — compact status header with direct lightbar toggle (1000×178).
