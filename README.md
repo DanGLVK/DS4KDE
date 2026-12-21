@@ -80,7 +80,7 @@ distribution has substantially different Qt/KF6 versions.
 To install the built archive manually:
 
 ```bash
-kpackagetool6 --type Plasma/Applet --install build/org.dan2.ds4control-0.1.0.plasmoid
+kpackagetool6 --type Plasma/Applet --install build/org.dan2.ds4control-0.1.1.plasmoid
 ```
 
 Then add **DS4 Battery & Lightbar** from *Add Widgets…*.

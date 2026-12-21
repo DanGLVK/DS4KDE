@@ -58,6 +58,11 @@ License: GPL-2.0-or-later
 
 ## Changelog
 
+### 0.1.1
+
+- Keep the open applet popup in place when arrow keys are pressed; arrow keys no longer shift it offscreen from the panel or system tray.
+- Simplify the README and add masked screenshots for the store listing.
+
 ### 0.1.0
 
 - Initial public release.
