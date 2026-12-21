@@ -52,16 +52,7 @@ PlasmaExtras.Representation {
             leftMargin: root.listMargin
             rightMargin: root.listMargin
             bottomMargin: root.listMargin
-            topMargin: {
-                // Center a lone card in the available viewport without using
-                // root.height for the delegate's collapse decision. Rounding
-                // down avoids creating a one-pixel vertical scroll range.
-                if (deviceList.count === 1) {
-                    const spare = deviceList.height - deviceList.contentHeight;
-                    return Math.max(root.listMargin, Math.floor(spare / 2));
-                }
-                return root.listMargin;
-            }
+            topMargin: root.listMargin
 
             model: Ds4Manager
 
