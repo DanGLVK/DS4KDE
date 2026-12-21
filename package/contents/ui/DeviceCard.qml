@@ -32,7 +32,7 @@ Rectangle {
     required property string lastError
 
     // Available height reported by the applet viewport. A non-positive value
-    // means the view is not laid out yet, so stay in full mode for measuring.
+    // means the view is not laid out yet, so all rows stay visible for measuring.
     property real availableHeight: -1
     readonly property bool measuring: availableHeight <= 0
 
@@ -56,6 +56,18 @@ Rectangle {
     readonly property real contentSpacing: Kirigami.Units.smallSpacing
     readonly property real sectionPadding: Kirigami.Units.largeSpacing * 0.75
 
+    // Scale the theme font while tolerating pixel-sized system fonts.
+    function scaledFont(factor, bold) {
+        const base = Kirigami.Theme.defaultFont;
+        const result = Qt.font({ family: base.family, bold: !!bold });
+        if (base.pointSize > 0) {
+            result.pointSize = base.pointSize * factor;
+        } else if (base.pixelSize > 0) {
+            result.pixelSize = Math.max(1, Math.round(base.pixelSize * factor));
+        }
+        return result;
+    }
+
     readonly property var presets: [
         { name: "White", color: "#ffffff" },
         { name: "Red", color: "#ff2a2a" },
@@ -68,34 +80,51 @@ Rectangle {
         { name: "Pink", color: "#ff4fd8" }
     ]
 
-    // The three modes are derived from measured control sizes, not fixed
-    // breakpoints: full includes the clone option, medium keeps the lightbar
-    // panel, and tiny keeps the status header plus a direct lightbar switch.
-    readonly property real lightbarPanelCoreHeight: lightbarCore.implicitHeight + sectionPadding * 2
-    readonly property real baseContentHeight: headerRow.implicitHeight
+    // Narrow cards drop decorative icons and secondary status text first.
+    readonly property bool compactWidth: width < Kirigami.Units.gridUnit * 17
+    readonly property bool veryCompactWidth: width < Kirigami.Units.gridUnit * 14
+
+    // Header height is computed without tinySwitch so showing/hiding the
+    // switch cannot feed back into the collapse decisions through row height.
+    readonly property real headerBaseHeight: Math.max(
+        deviceIcon.visible ? deviceIcon.implicitHeight : 0,
+        headerTextColumn.implicitHeight,
+        batteryColumn.implicitHeight)
+
+    readonly property real baseContentHeight: headerBaseHeight
         + (batteryBar.visible ? contentSpacing + batteryBar.Layout.preferredHeight : 0)
         + (errorRow.visible ? contentSpacing + errorRow.implicitHeight : 0)
-    readonly property real mediumContentHeight: baseContentHeight
+    readonly property real lightbarMinimalHeight: baseContentHeight
         + (!batteryKnown ? contentSpacing + batteryUnavailableText.implicitHeight : 0)
-        + contentSpacing + divider.Layout.preferredHeight
-        + contentSpacing + lightbarPanelCoreHeight
-    readonly property real fullContentHeight: mediumContentHeight
+        + contentSpacing + 1
+        + contentSpacing + lightbarHeaderRow.implicitHeight + sectionPadding * 2
+    readonly property real lightbarSwatchesHeight: lightbarMinimalHeight
+        + contentSpacing + swatchesRow.implicitHeight
+    readonly property real lightbarSliderHeight: lightbarSwatchesHeight
+        + contentSpacing + sliderRow.implicitHeight
+    readonly property real fullContentHeight: lightbarSliderHeight
         + contentSpacing + cloneRow.implicitHeight
-    readonly property real contentHeightBudget: availableHeight - padding * 2
-    readonly property bool showFull: measuring || contentHeightBudget >= fullContentHeight
-    readonly property bool showLightbar: measuring || showFull
-        || contentHeightBudget >= mediumContentHeight
+    readonly property real naturalFullHeight: Math.round(fullContentHeight + padding * 2)
 
-    // When the lightbar panel collapses, expose its on/off switch directly in
-    // the status header. The name and transport text elide to make room.
-    readonly property bool showTinySwitch: !showLightbar && lightbarSupported
+    // The lightbar panel collapses one row at a time, bottom row first, so a
+    // height change removes only the least essential visible controls.
+    readonly property real contentHeightBudget: availableHeight - padding * 2
+    readonly property bool showLightbarPanel: measuring
+        || contentHeightBudget >= lightbarMinimalHeight
+    readonly property bool showSwatches: measuring
+        || (showLightbarPanel && contentHeightBudget >= lightbarSwatchesHeight)
+    readonly property bool showSlider: measuring
+        || (showSwatches && contentHeightBudget >= lightbarSliderHeight)
+    readonly property bool showClone: measuring
+        || (showSlider && contentHeightBudget >= fullContentHeight)
+    readonly property bool showTinySwitch: !showLightbarPanel && lightbarSupported
 
     color: overlay
     radius: Kirigami.Units.smallSpacing
     border.width: 1
     border.color: hairline
 
-    implicitHeight: content.implicitHeight + padding * 2
+    implicitHeight: Math.round(content.implicitHeight + padding * 2)
 
     QQD.ColorDialog {
         id: colorDialog
@@ -117,6 +146,7 @@ Rectangle {
 
             Rectangle {
                 id: deviceIcon
+                visible: !card.compactWidth
                 implicitWidth: Kirigami.Units.gridUnit * 2.1
                 implicitHeight: implicitWidth
                 radius: width / 2
@@ -132,6 +162,7 @@ Rectangle {
             }
 
             ColumnLayout {
+                id: headerTextColumn
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 spacing: 1
@@ -142,8 +173,7 @@ Rectangle {
                     Layout.minimumWidth: 0
                     text: card.deviceName
                     color: Kirigami.Theme.textColor
-                    font.bold: true
-                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.05
+                    font: card.scaledFont(1.05, true)
                     elide: Text.ElideRight
                 }
 
@@ -169,7 +199,7 @@ Rectangle {
                              : i18n("Unknown"))
                               + (card.mac.length > 0 ? " · " + card.mac : "")
                         color: Kirigami.Theme.disabledTextColor
-                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.85
+                        font: card.scaledFont(0.85, false)
                         elide: Text.ElideRight
                     }
                 }
@@ -183,14 +213,13 @@ Rectangle {
                     Layout.alignment: Qt.AlignRight
                     text: card.batteryKnown ? card.batteryPercent + "%" : i18n("Unknown")
                     color: card.batteryKnown ? card.batteryColor : Kirigami.Theme.disabledTextColor
-                    font.bold: true
-                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.45
+                    font: card.scaledFont(1.45, true)
                 }
 
                 RowLayout {
                     Layout.alignment: Qt.AlignRight
                     spacing: 3
-                    visible: card.batteryKnown
+                    visible: card.batteryKnown && !card.veryCompactWidth
 
                     Canvas {
                         visible: card.charging
@@ -221,12 +250,12 @@ Rectangle {
                             : card.batteryStatus === "Discharging" ? i18n("Discharging")
                             : i18n("Unknown")
                         color: card.charging ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.disabledTextColor
-                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.82
+                        font: card.scaledFont(0.82, false)
                     }
                 }
             }
 
-            // Compact mode fallback: direct lightbar on/off control.
+            // Direct lightbar on/off control when the panel is fully collapsed.
             PlasmaComponents3.Switch {
                 id: tinySwitch
                 visible: card.showTinySwitch
@@ -259,11 +288,13 @@ Rectangle {
         Text {
             id: batteryUnavailableText
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             Layout.topMargin: card.contentSpacing
-            visible: !card.batteryKnown && card.showLightbar
+            visible: !card.batteryKnown && card.showLightbarPanel
+            wrapMode: Text.WordWrap
             text: i18n("Battery level unavailable")
             color: Kirigami.Theme.disabledTextColor
-            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.85
+            font: card.scaledFont(0.85, false)
         }
 
         Rectangle {
@@ -271,29 +302,28 @@ Rectangle {
             Layout.fillWidth: true
             Layout.topMargin: card.contentSpacing
             Layout.preferredHeight: 1
-            visible: card.showLightbar
+            visible: card.showLightbarPanel
             color: card.hairline
         }
 
-        // The panel always participates in the layout (so its width and wrapped
-        // content height stay measurable) but collapses to zero height when the
-        // available space only fits the status header.
+        // The panel wrapper always gets the real card width so nested rows can
+        // measure their wrapped heights even while collapsed to zero height.
         Rectangle {
             id: lightbarPanel
             Layout.fillWidth: true
-            Layout.topMargin: card.showLightbar ? card.contentSpacing : 0
+            Layout.topMargin: card.showLightbarPanel ? card.contentSpacing : 0
             Layout.preferredHeight: implicitHeight
             Layout.maximumHeight: implicitHeight
             Layout.minimumHeight: 0
-            implicitHeight: card.showLightbar
+            implicitHeight: card.showLightbarPanel
                 ? panelColumn.implicitHeight + card.sectionPadding * 2
                 : 0
-            opacity: card.showLightbar ? (card.lightbarSupported ? 1.0 : 0.55) : 0.0
+            opacity: card.showLightbarPanel ? (card.lightbarSupported ? 1.0 : 0.55) : 0.0
             clip: true
             radius: Kirigami.Units.smallSpacing
             color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
                            Kirigami.Theme.textColor.b, 0.035)
-            border.width: card.showLightbar ? 1 : 0
+            border.width: card.showLightbarPanel ? 1 : 0
             border.color: card.hairline
 
             ColumnLayout {
@@ -302,81 +332,97 @@ Rectangle {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: card.sectionPadding
-                spacing: card.contentSpacing
+                spacing: 0
 
-                ColumnLayout {
-                    id: lightbarCore
+                RowLayout {
+                    id: lightbarHeaderRow
                     Layout.fillWidth: true
-                    spacing: card.contentSpacing
+                    spacing: Kirigami.Units.smallSpacing
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Kirigami.Units.smallSpacing
+                    // Ring = selected color; filled center = effective brightness.
+                    Item {
+                        // Keep both circles on the same integer pixel grid so
+                        // their centers do not drift apart at fractional sizes.
+                        visible: !card.compactWidth
+                        implicitWidth: Math.round(Kirigami.Units.gridUnit * 1.5 / 2) * 2
+                        implicitHeight: implicitWidth
 
-                        // Ring = selected color; filled center = effective brightness.
-                        Item {
-                            // Keep both circles on the same integer pixel grid so
-                            // their centers do not drift apart at fractional sizes.
-                            implicitWidth: Math.round(Kirigami.Units.gridUnit * 1.5 / 2) * 2
-                            implicitHeight: implicitWidth
-
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: width / 2
-                                color: "transparent"
-                                border.width: 2
-                                border.color: card.lightbarEnabled
-                                    ? Qt.rgba(card.lightbarColor.r, card.lightbarColor.g, card.lightbarColor.b, 0.45)
-                                    : card.hairline
-                                Behavior on border.color { ColorAnimation { duration: 150 } }
-                            }
-
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: Math.round(parent.width * 0.62 / 2) * 2
-                                height: width
-                                radius: width / 2
-                                color: card.lightbarEnabled ? card.effectiveColor : "transparent"
-                                border.width: 1
-                                border.color: card.hairline
-                                Behavior on color { ColorAnimation { duration: 150 } }
-                            }
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: "transparent"
+                            border.width: 2
+                            border.color: card.lightbarEnabled
+                                ? Qt.rgba(card.lightbarColor.r, card.lightbarColor.g, card.lightbarColor.b, 0.45)
+                                : card.hairline
+                            Behavior on border.color { ColorAnimation { duration: 150 } }
                         }
 
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 0
-
-                            Text {
-                                text: i18n("Lightbar")
-                                color: Kirigami.Theme.textColor
-                                font.bold: true
-                            }
-
-                            Text {
-                                text: card.lightbarEnabled
-                                    ? i18n("Brightness %1%", card.brightnessPercent)
-                                    : i18n("Off")
-                                color: Kirigami.Theme.disabledTextColor
-                                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.82
-                            }
-                        }
-
-                        PlasmaComponents3.Switch {
-                            enabled: card.lightbarSupported
-                            checked: card.lightbarEnabled
-                            onToggled: Ds4Manager.setLightbarEnabled(card.deviceId, checked)
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Math.round(parent.width * 0.62 / 2) * 2
+                            height: width
+                            radius: width / 2
+                            color: card.lightbarEnabled ? card.effectiveColor : "transparent"
+                            border.width: 1
+                            border.color: card.hairline
+                            Behavior on color { ColorAnimation { duration: 150 } }
                         }
                     }
 
-                    RowLayout {
+                    ColumnLayout {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: 0
+
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: i18n("Lightbar")
+                            color: Kirigami.Theme.textColor
+                            font: card.scaledFont(1.0, true)
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: card.lightbarEnabled
+                                ? i18n("Brightness %1%", card.brightnessPercent)
+                                : i18n("Off")
+                            color: Kirigami.Theme.disabledTextColor
+                            font: card.scaledFont(0.82, false)
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    PlasmaComponents3.Switch {
+                        enabled: card.lightbarSupported && card.showLightbarPanel
+                        checked: card.lightbarEnabled
+                        onToggled: Ds4Manager.setLightbarEnabled(card.deviceId, checked)
+                    }
+                }
+
+                // Color presets + custom picker. Collapses after the header switch.
+                Item {
+                    Layout.fillWidth: true
+                    Layout.topMargin: card.showSwatches ? card.contentSpacing : 0
+                    Layout.preferredHeight: card.showSwatches ? swatchesRow.implicitHeight : 0
+                    opacity: card.showSwatches ? 1.0 : 0.0
+                    clip: true
+
+                    RowLayout {
+                        id: swatchesRow
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
                         spacing: Kirigami.Units.smallSpacing * 0.75
 
                         // Preset swatches wrap to as many rows as the width requires;
                         // the panel height follows the wrapped Flow automatically.
                         Flow {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             Layout.preferredHeight: implicitHeight
                             spacing: Kirigami.Units.smallSpacing * 0.75
 
@@ -392,7 +438,7 @@ Rectangle {
 
                                     implicitWidth: Kirigami.Units.gridUnit * 1.1
                                     implicitHeight: implicitWidth
-                                    scale: hovered && card.lightbarSupported ? 1.15 : 1.0
+                                    scale: hovered && card.lightbarSupported && card.showSwatches ? 1.15 : 1.0
                                     Behavior on scale {
                                         NumberAnimation { duration: 100; easing.type: Easing.OutQuad }
                                     }
@@ -411,7 +457,7 @@ Rectangle {
                                         id: hoverArea
                                         anchors.fill: parent
                                         hoverEnabled: true
-                                        enabled: card.lightbarSupported
+                                        enabled: card.lightbarSupported && card.showSwatches
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: Ds4Manager.setLightbarColor(card.deviceId, swatch.modelData.color)
                                     }
@@ -424,19 +470,32 @@ Rectangle {
                             icon.name: "color-picker"
                             text: i18n("Custom")
                             display: PlasmaComponents3.ToolButton.IconOnly
-                            enabled: card.lightbarSupported
+                            enabled: card.lightbarSupported && card.showSwatches
                             onClicked: colorDialog.open()
                             QQC2.ToolTip.visible: customButton.hovered
                             QQC2.ToolTip.text: i18n("Custom")
                             QQC2.ToolTip.delay: 400
                         }
                     }
+                }
+
+                // Brightness slider. Collapses after the presets row.
+                Item {
+                    Layout.fillWidth: true
+                    Layout.topMargin: card.showSlider ? card.contentSpacing : 0
+                    Layout.preferredHeight: card.showSlider ? sliderRow.implicitHeight : 0
+                    opacity: card.showSlider ? 1.0 : 0.0
+                    clip: true
 
                     RowLayout {
-                        Layout.fillWidth: true
+                        id: sliderRow
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
                         spacing: Kirigami.Units.smallSpacing * 0.75
 
                         Kirigami.Icon {
+                            visible: !card.compactWidth
                             source: "brightness-low"
                             implicitWidth: Kirigami.Units.iconSizes.small
                             implicitHeight: Kirigami.Units.iconSizes.small
@@ -445,15 +504,17 @@ Rectangle {
 
                         PlasmaComponents3.Slider {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: Kirigami.Units.gridUnit * 4
                             from: 0
                             to: 100
                             stepSize: 1
-                            enabled: card.lightbarSupported && card.lightbarEnabled
+                            enabled: card.lightbarSupported && card.lightbarEnabled && card.showSlider
                             value: card.brightnessPercent
                             onMoved: Ds4Manager.setLightbarBrightness(card.deviceId, Math.round(value * 255 / 100))
                         }
 
                         Kirigami.Icon {
+                            visible: !card.compactWidth
                             source: "brightness-high"
                             implicitWidth: Kirigami.Units.iconSizes.small
                             implicitHeight: Kirigami.Units.iconSizes.small
@@ -465,38 +526,49 @@ Rectangle {
                             Layout.alignment: Qt.AlignRight
                             text: card.brightnessPercent + "%"
                             color: Kirigami.Theme.disabledTextColor
-                            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.85
+                            font: card.scaledFont(0.85, false)
                             horizontalAlignment: Text.AlignRight
                         }
                     }
                 }
 
-                RowLayout {
-                    id: cloneRow
+                // Clone workaround. Collapses last, when height cannot fit it.
+                Item {
                     Layout.fillWidth: true
-                    visible: card.showFull
-                    spacing: Kirigami.Units.smallSpacing
+                    Layout.topMargin: card.showClone ? card.contentSpacing : 0
+                    Layout.preferredHeight: card.showClone ? cloneRow.implicitHeight : 0
+                    opacity: card.showClone ? 1.0 : 0.0
+                    clip: true
 
-                    PlasmaComponents3.CheckBox {
-                        id: cloneCheck
-                        Layout.alignment: Qt.AlignVCenter
-                        enabled: card.lightbarSupported
-                        checked: card.minimalOff
-                        onToggled: Ds4Manager.setMinimalOff(card.deviceId, checked)
-                    }
+                    RowLayout {
+                        id: cloneRow
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        spacing: Kirigami.Units.smallSpacing
 
-                    Text {
-                        Layout.fillWidth: true
-                        text: i18n("Clone: stay dim instead of off")
-                        color: card.lightbarSupported ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
-                        wrapMode: Text.WordWrap
-                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.85
+                        PlasmaComponents3.CheckBox {
+                            id: cloneCheck
+                            Layout.alignment: Qt.AlignVCenter
+                            enabled: card.lightbarSupported && card.showClone
+                            checked: card.minimalOff
+                            onToggled: Ds4Manager.setMinimalOff(card.deviceId, checked)
+                        }
 
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: card.lightbarSupported
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: cloneCheck.toggle()
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            text: i18n("Clone: stay dim instead of off")
+                            color: card.lightbarSupported ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
+                            wrapMode: Text.WordWrap
+                            font: card.scaledFont(0.85, false)
+
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: card.lightbarSupported && card.showClone
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: cloneCheck.toggle()
+                            }
                         }
                     }
                 }
@@ -519,10 +591,11 @@ Rectangle {
 
             Text {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 text: card.lastError
                 color: Kirigami.Theme.negativeTextColor
                 wrapMode: Text.WordWrap
-                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 0.85
+                font: card.scaledFont(0.85, false)
             }
         }
     }

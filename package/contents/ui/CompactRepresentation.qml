@@ -15,16 +15,18 @@ Item {
 
     required property var plasmoidItem
 
+    readonly property real minSide: Math.min(compact.width, compact.height)
+
     implicitWidth: Kirigami.Units.iconSizes.medium
     implicitHeight: Kirigami.Units.iconSizes.medium
-    Layout.minimumWidth: implicitWidth
+    Layout.minimumWidth: Kirigami.Units.iconSizes.small
     Layout.preferredWidth: implicitWidth
-    Layout.minimumHeight: implicitHeight
+    Layout.minimumHeight: Kirigami.Units.iconSizes.small
     Layout.preferredHeight: implicitHeight
 
     Kirigami.Icon {
         anchors.fill: parent
-        anchors.margins: Math.round(compact.width * 0.12)
+        anchors.margins: Math.round(compact.minSide * 0.12)
         source: "input-gaming"
         opacity: Ds4Manager.count > 0 ? 1.0 : 0.55
     }
@@ -49,10 +51,10 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.leftMargin: parent.width * 0.2
-                anchors.rightMargin: parent.width * 0.2
-                anchors.bottomMargin: Math.round(parent.height * 0.06)
-                height: Math.max(3, Math.round(parent.height * 0.14))
+                anchors.leftMargin: Math.round(compact.minSide * 0.2)
+                anchors.rightMargin: Math.round(compact.minSide * 0.2)
+                anchors.bottomMargin: Math.round(compact.minSide * 0.06)
+                height: Math.max(3, Math.round(compact.minSide * 0.14))
                 radius: height / 2
                 color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
                                Kirigami.Theme.textColor.b, 0.3)
