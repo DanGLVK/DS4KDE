@@ -18,11 +18,21 @@ PlasmaExtras.Representation {
 
     collapseMarginsHint: true
 
-    Layout.minimumWidth: Kirigami.Units.gridUnit * 22
+    readonly property real listMargin: Kirigami.Units.largeSpacing
+    readonly property real listSpacing: Kirigami.Units.largeSpacing
+
+    Layout.minimumWidth: Kirigami.Units.gridUnit * 12
     Layout.preferredWidth: Kirigami.Units.gridUnit * 24
-    Layout.minimumHeight: Kirigami.Units.gridUnit * 8
-    Layout.preferredHeight: Math.min(Kirigami.Units.gridUnit * 34,
-                                     deviceList.contentHeight + Kirigami.Units.gridUnit * 4)
+    Layout.minimumHeight: Kirigami.Units.gridUnit * 5
+    Layout.preferredHeight: {
+        if (deviceList.count === 0) {
+            return Kirigami.Units.gridUnit * 9;
+        }
+        // Content height comes from the full mode while the view is unmeasured;
+        // once laid out, cards adapt their own mode to the viewport height.
+        return Math.min(Kirigami.Units.gridUnit * 34,
+                        deviceList.contentHeight + Kirigami.Units.gridUnit * 4);
+    }
 
     // One card per controller; the placeholder appears when the list is empty.
     PlasmaComponents3.ScrollView {
@@ -33,16 +43,17 @@ PlasmaExtras.Representation {
         contentItem: ListView {
             id: deviceList
             clip: true
-            spacing: Kirigami.Units.largeSpacing
-            topMargin: Kirigami.Units.largeSpacing
-            bottomMargin: Kirigami.Units.largeSpacing
-            leftMargin: Kirigami.Units.largeSpacing
-            rightMargin: Kirigami.Units.largeSpacing
+            spacing: root.listSpacing
+            topMargin: root.listMargin
+            bottomMargin: root.listMargin
+            leftMargin: root.listMargin
+            rightMargin: root.listMargin
 
             model: Ds4Manager
 
             delegate: DeviceCard {
                 width: ListView.view.width - ListView.view.leftMargin - ListView.view.rightMargin
+                availableHeight: root.height - root.listMargin * 2
             }
 
             PlasmaExtras.PlaceholderMessage {
@@ -51,7 +62,9 @@ PlasmaExtras.Representation {
                 visible: deviceList.count === 0
                 iconName: "input-gaming"
                 text: i18n("No DualShock 4 connected")
-                explanation: i18n("Connect a DualShock 4 over Bluetooth or USB.")
+                explanation: root.height >= Kirigami.Units.gridUnit * 9
+                    ? i18n("Connect a DualShock 4 over Bluetooth or USB.")
+                    : ""
             }
         }
     }
