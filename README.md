@@ -1,4 +1,4 @@
-# DS4 Controller — KDE Plasma 6 applet
+# DS4 Battery & Lightbar — KDE Plasma 6 applet
 
 A Plasma 6 applet to monitor and control Sony DualShock 4 controllers
 (including clones that report Sony USB/Bluetooth IDs).
@@ -25,7 +25,7 @@ A Plasma 6 applet to monitor and control Sony DualShock 4 controllers
 - **System tray / notification area** — registers as a `X-Plasma-NotificationArea`
   applet (`X-Plasma-NotificationAreaCategory: Hardware`), so it can be shown
   in the system tray: right-click the tray → *Configure System Tray…* →
-  *Entries* → set **DS4 Controller** to *Shown* / *Always shown*. The compact
+  *Entries* → set **DS4 Battery & Lightbar** to *Shown* / *Always shown*. The compact
   icon draws a battery bar under the gamepad icon and pulses while charging.
 - **Translations** — English source strings plus Brazilian Portuguese
   (`po/pt_BR.po`, compiled by `scripts/translate.sh` into
@@ -67,7 +67,7 @@ firmwares render as an almost-dark glow. CLI: `ds4ctl minimaloff <id> true`.
 ./scripts/install.sh      # installs QML plugin (pkexec) and user plasmoid
 ```
 
-Then add the **DS4 Controller** applet from *Add Widgets…*, or preview it with:
+Then add the **DS4 Battery & Lightbar** applet from *Add Widgets…*, or preview it with:
 
 ```bash
 plasmoidviewer -a org.dan2.ds4control

@@ -18,8 +18,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-msgid "DS4 Controller"
-msgstr "Controle DS4"
+msgid "DS4 Battery & Lightbar"
+msgstr "DS4 Bateria e Barra de Luz"
 
 msgid "Lightbar color"
 msgstr "Cor da barra de luz"

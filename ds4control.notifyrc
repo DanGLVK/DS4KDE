@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 dan2
 # SPDX-License-Identifier: GPL-2.0-or-later
 [Global]
-Name=DS4 Controller
-Name[pt_BR]=Controle DS4
+Name=DS4 Battery & Lightbar
+Name[pt_BR]=DS4 Bateria e Barra de Luz
 Comment=Battery, connection and lightbar notifications for DualShock 4 controllers
 Comment[pt_BR]=Notificações de bateria, conexão e barra de luz para controles DualShock 4
 IconName=input-gaming
