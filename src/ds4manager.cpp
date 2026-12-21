@@ -168,6 +168,14 @@ QString Ds4Manager::transportName(quint8 bus)
     }
 }
 
+// True when the UI should present the battery as full: an inferred full charge
+// while charging, or 100% while discharging (the gauge has no higher state).
+bool Ds4Manager::showsFull(const Device &d)
+{
+    return d.batteryKnown && d.batteryPercent >= 100
+        && (!d.charging || d.inferredFull);
+}
+
 QVariant Ds4Manager::data(const QModelIndex &index, int role) const
 {
     if (!index.isValid() || index.row() < 0 || index.row() >= m_devices.size()) {
@@ -192,7 +200,7 @@ QVariant Ds4Manager::data(const QModelIndex &index, int role) const
     case BatteryPercentRole:
         return d.batteryPercent;
     case BatteryStatusRole:
-        return d.inferredFull ? QStringLiteral("Full") : d.batteryStatus;
+        return showsFull(d) ? QStringLiteral("Full") : d.batteryStatus;
     case ChargingRole:
         return d.inferredFull ? false : d.charging;
     case BatteryKnownRole:
@@ -908,7 +916,7 @@ QString Ds4Manager::summaryText() const
     parts << d.name;
     if (d.batteryKnown) {
         parts << QStringLiteral("%1%").arg(d.batteryPercent);
-        if (d.inferredFull) {
+        if (showsFull(d)) {
             parts << batteryStatusLabel(QStringLiteral("Full"));
         } else if (d.charging) {
             parts << i18nd(s_domain, "Charging");

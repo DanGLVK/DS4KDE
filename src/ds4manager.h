@@ -110,6 +110,7 @@ private:
 
     static QVector<Device> scanDevices();
     static QString transportName(quint8 bus);
+    static bool showsFull(const Device &d);
 
     int indexOfId(const QString &id) const;
     void rescan();
