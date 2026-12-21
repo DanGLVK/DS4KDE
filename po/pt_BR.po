@@ -48,6 +48,12 @@ msgstr "Nível de bateria indisponível"
 msgid "Lightbar"
 msgstr "Barra de luz"
 
+msgid "Turn lightbar off"
+msgstr "Desligar a barra de luz"
+
+msgid "Turn lightbar on"
+msgstr "Ligar a barra de luz"
+
 msgid "Brightness %1%"
 msgstr "Brilho %1%"
 
